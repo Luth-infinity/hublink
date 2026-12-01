@@ -190,7 +190,7 @@ Deux services côte à côte : « Ouvrir à côté » dans le menu d'un service,
 
 ## Le précédent et les aperçus au survol
 
-Deux réglages de la section Navigation, actifs par défaut (0.7.7).
+Deux réglages des Paramètres, sous le thème, actifs par défaut (0.7.7).
 
 **Le raccourci « précédent »** (`raccourciPrecedent`, Ctrl+Tab par défaut) ramène au
 service ou à l'onglet affiché juste avant, chaque mode suivant le sien (`App.tsx`).
