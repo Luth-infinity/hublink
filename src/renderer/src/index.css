@@ -590,3 +590,20 @@ html.partage #root {
     animation: none;
   }
 }
+
+/* L'aperçu au survol du panneau : l'image arrive en fondu, sans bond. */
+@keyframes apparait {
+  from {
+    opacity: 0;
+  }
+}
+
+.apparait {
+  animation: apparait 140ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apparait {
+    animation: none;
+  }
+}

@@ -1,11 +1,12 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 import { Toaster, toast } from 'sonner';
-import type { AppState, Download, EtatSuggestions } from '@/types';
+import type { Apercu as DonneesApercu, AppState, Download, EtatSuggestions } from '@/types';
 import { useSyncedTheme } from '@/lib/theme';
 import { AccountsPanel, DownloadsPanel, ExtensionsPanel, HistoryPanel } from '@/components/panels';
 import { MenuFlottant, type DemandeMenu } from '@/components/MenuFlottant';
 import { Suggestions } from '@/components/Suggestions';
+import { Apercu } from '@/components/Apercu';
 import { setLanguage, t } from '@/lib/i18n';
 
 const api = window.hublink;
@@ -52,7 +53,7 @@ function clientExtensions(etat: AppState) {
 }
 
 export default function Overlay() {
-  useSyncedTheme();
+  const isDark = useSyncedTheme();
   const receptif = React.useRef(false);
 
   const [panneau, setPanneau] = React.useState<Panneau>(null);
@@ -92,6 +93,8 @@ export default function Overlay() {
   React.useEffect(() => api.suggestions.onEtat(setSuggestions), []);
   React.useEffect(() => api.panels.onState(setPanneau), []);
   React.useEffect(() => api.menu.onOpen(setMenu), []);
+  const [apercu, setApercu] = React.useState<DonneesApercu | null>(null);
+  React.useEffect(() => api.apercu.onEtat(setApercu), []);
 
   React.useEffect(
     () =>
@@ -198,6 +201,8 @@ export default function Overlay() {
           </div>
         </>
       )}
+
+      <Apercu apercu={apercu} etat={etat} isDark={isDark} />
 
       {/* Toujours monté : la liste doit pouvoir s'effacer en fondu. */}
       <Suggestions etat={suggestions} />

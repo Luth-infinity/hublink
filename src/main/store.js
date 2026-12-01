@@ -51,6 +51,11 @@ function seed() {
     // Prolonge les couleurs de la vidéo derrière la page, sur YouTube. Coupé
     // par défaut : c'est un goût.
     ambiance: false,
+    // Raccourci qui ramène au service (ou à l'onglet) affiché juste avant.
+    // Les touches sont nommées comme dans `nomDesTouches` (index.js).
+    raccourciPrecedent: { actif: true, touches: 'Ctrl+Tab' },
+    // Aperçu de la page au survol d'un service ou d'un onglet du panneau.
+    apercus: true,
     // Dossier où arrivent les vidéos YouTube téléchargées. Vide, ce sont les
     // Téléchargements du système, comme pour le reste.
     dossierVideos: null,
@@ -104,6 +109,19 @@ function migrate(state) {
   };
 }
 
+/**
+ * Un raccourci lisible : au moins un modificateur, puis une touche. Une touche
+ * seule volerait la frappe à chaque page — on ne pourrait plus écrire « q ».
+ */
+function raccourciValide(r) {
+  if (!r || typeof r !== 'object' || typeof r.touches !== 'string') return null;
+  const parties = r.touches.split('+');
+  const touche = parties.pop();
+  const modifs = parties.filter((m) => ['Ctrl', 'Alt', 'Shift', 'Cmd'].includes(m));
+  if (!touche || modifs.length !== parties.length || modifs.length === 0) return null;
+  return { actif: r.actif !== false, touches: r.touches };
+}
+
 function normalize(state) {
   if (!Array.isArray(state.accounts) || state.accounts.length === 0) {
     state.accounts = seed().accounts;
@@ -115,6 +133,8 @@ function normalize(state) {
   if (typeof state.blockAds !== 'boolean') state.blockAds = true;
   if (typeof state.skipSponsors !== 'boolean') state.skipSponsors = true;
   if (typeof state.ambiance !== 'boolean') state.ambiance = false;
+  state.raccourciPrecedent = raccourciValide(state.raccourciPrecedent) || seed().raccourciPrecedent;
+  if (typeof state.apercus !== 'boolean') state.apercus = true;
   if (typeof state.dossierVideos !== 'string') state.dossierVideos = null;
   if (!Array.isArray(state.favorites)) state.favorites = [];
   if (!Array.isArray(state.history)) state.history = [];
@@ -635,6 +655,8 @@ function exportConfig() {
     blockAds: s.blockAds,
     skipSponsors: s.skipSponsors,
     ambiance: s.ambiance,
+    raccourciPrecedent: s.raccourciPrecedent,
+    apercus: s.apercus,
     accounts: s.accounts.map((a) => ({
       id: a.id,
       name: a.name,
@@ -735,6 +757,8 @@ function importConfig(data) {
   if (typeof data.blockAds === 'boolean') s.blockAds = data.blockAds;
   if (typeof data.skipSponsors === 'boolean') s.skipSponsors = data.skipSponsors;
   if (typeof data.ambiance === 'boolean') s.ambiance = data.ambiance;
+  if (raccourciValide(data.raccourciPrecedent)) s.raccourciPrecedent = raccourciValide(data.raccourciPrecedent);
+  if (typeof data.apercus === 'boolean') s.apercus = data.apercus;
 
   s.activeAccountIds = [];
   s.activeServiceId = s.services[0] ? s.services[0].id : null;
@@ -771,6 +795,7 @@ function restoreRemoved() {
 module.exports = {
   FILE,
   uid,
+  raccourciValide,
   load,
   save,
   saveNow,

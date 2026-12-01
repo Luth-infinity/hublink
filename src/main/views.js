@@ -134,7 +134,37 @@ class ViewManager {
     // Les deux zones mesurées par le shell, sous l'en-tête de chaque côté.
     this.boundsCotes = null;
     this.sleepTimer = null;
+    // Dernière image de chaque page quittée, pour l'aperçu au survol du
+    // panneau. Gardée après la mise en veille : c'est justement là qu'elle sert.
+    this.apercus = new Map(); // id -> data URL JPEG
     this.onEvent = () => {};
+  }
+
+  /**
+   * Retient l'image d'une page qu'on s'apprête à masquer.
+   *
+   * Lancée AVANT de masquer la vue, et sans l'attendre : une vue masquée ne se
+   * capture plus — `capturePage` ne répond jamais, même avec `stayHidden`
+   * (mesuré, Electron 41) —, alors qu'une capture demandée juste avant revient
+   * en une quinzaine de millisecondes avec la page telle qu'on l'a quittée.
+   */
+  retenirApercu(id, vue) {
+    if (!id || !vue || vue.webContents.isDestroyed() || !store.load().apercus) return;
+    vue.webContents
+      .capturePage()
+      .then((image) => {
+        if (image.isEmpty()) return;
+        const petite = image.resize({ width: 480, quality: 'good' });
+        this.apercus.delete(id);
+        this.apercus.set(id, `data:image/jpeg;base64,${petite.toJPEG(72).toString('base64')}`);
+        // Une quarantaine d'images, autour d'un mégaoctet : la plus ancienne part.
+        if (this.apercus.size > 40) this.apercus.delete(this.apercus.keys().next().value);
+      })
+      .catch(() => {});
+  }
+
+  oublierApercu(id) {
+    this.apercus.delete(id);
   }
 
   attach(window) {
@@ -756,6 +786,7 @@ class ViewManager {
     if (this.current !== view) this.quitterPleinEcran(this.pleinEcran);
 
     if (this.current && this.current !== view) {
+      this.retenirApercu(this.currentId, this.current);
       this.current.setVisible(false);
       this.window.contentView.removeChildView(this.current);
     }
@@ -954,6 +985,7 @@ class ViewManager {
     if (this.current !== view) this.quitterPleinEcran(this.pleinEcran);
 
     if (this.current && this.current !== view) {
+      this.retenirApercu(this.currentId, this.current);
       this.current.setVisible(false);
       this.window.contentView.removeChildView(this.current);
     }

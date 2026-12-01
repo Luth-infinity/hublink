@@ -205,6 +205,17 @@ contextBridge.exposeInMainWorld('hublink', {
     onEtape: (handler) => on('trame:etape', handler)
   },
   setAmbiance: (on) => invoke('app:set-ambiance', on),
+  raccourciPrecedent: {
+    regler: (reglage) => invoke('app:set-raccourci-precedent', reglage),
+    /** Suspend l'interception le temps d'enregistrer un nouveau raccourci. */
+    pause: (on) => ipcRenderer.send('raccourci:pause', on)
+  },
+  apercu: {
+    regler: (on) => invoke('app:set-apercus', on),
+    montrer: (id, ancre) => ipcRenderer.send('apercu:montrer', { id, ancre }),
+    cacher: () => ipcRenderer.send('apercu:cacher'),
+    onEtat: (handler) => on('apercu:etat', handler)
+  },
   exportConfig: () => invoke('config:export'),
   importConfig: () => invoke('config:import'),
   setSleepDelay: (minutes) => invoke('app:set-sleep', minutes),
