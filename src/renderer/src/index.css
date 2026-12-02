@@ -590,3 +590,53 @@ html.partage #root {
     animation: none;
   }
 }
+
+/* Le cadre prend la couleur de la page affichée : le panneau et la page
+   flottent comme deux cartes posées dessus. Les couleurs sont des propriétés
+   enregistrées : elles s'interpolent, et passer d'un service à l'autre fond
+   le cadre d'une teinte à l'autre au lieu de sauter. */
+@property --cadre-fond { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --cadre-carte { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --cadre-texte { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --cadre-discret { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --cadre-survol { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --cadre-actif { syntax: '<color>'; inherits: true; initial-value: transparent; }
+@property --cadre-ligne { syntax: '<color>'; inherits: true; initial-value: transparent; }
+
+html.cadre-page {
+  --cadre-marge: 8px;
+  --cadre-rayon: 12px;
+  --shell: var(--cadre-fond);
+  --shell-raised: var(--cadre-carte);
+  --shell-border: var(--cadre-ligne);
+  --shell-foreground: var(--cadre-texte);
+  --shell-muted: var(--cadre-discret);
+  --shell-hover: var(--cadre-survol);
+  --shell-active: var(--cadre-actif);
+  --shell-input: var(--cadre-survol);
+  transition:
+    --cadre-fond 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+    --cadre-carte 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+    --cadre-texte 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+    --cadre-discret 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+    --cadre-survol 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+    --cadre-actif 0.6s cubic-bezier(0.4, 0, 0.2, 1),
+    --cadre-ligne 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+html.cadre-page [data-panneau] {
+  margin: 0 0 var(--cadre-marge) var(--cadre-marge);
+  border: 0;
+  border-radius: var(--cadre-rayon);
+  background: var(--cadre-carte);
+  box-shadow:
+    0 1px 2px oklch(0 0 0 / 8%),
+    0 6px 20px oklch(0 0 0 / 6%);
+}
+
+/* La vue native se pose sur la zone mesurée : la marge ici la décolle du
+   bord, et le principal lui arrondit les coins. */
+html.cadre-page [data-page] {
+  margin: 0 var(--cadre-marge) var(--cadre-marge) var(--cadre-marge);
+  border-radius: var(--cadre-rayon);
+}

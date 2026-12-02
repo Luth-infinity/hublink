@@ -79,6 +79,9 @@ contextBridge.exposeInMainWorld('hublink', {
     togglePictureInPicture: () => invoke('media:pip'),
     onPresent: (handler) => on('media:present', handler)
   },
+  cadre: {
+    onCouleur: (handler) => on('cadre:couleur', handler)
+  },
 
   nav: {
     back: () => invoke('nav:back'),

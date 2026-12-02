@@ -11,6 +11,11 @@ const adblock = require('./adblock');
 const downloads = require('./downloads');
 const menucontextuel = require('./menucontextuel');
 const partageecran = require('./partageecran');
+const { creerCadre } = require('./cadre');
+
+// Le cadre du shell entoure la page : ses coins s'arrondissent pour qu'elle y
+// paraisse posée, comme une carte. Pas en plein écran ni dans la fenêtre vidéo.
+const RAYON = 10;
 
 // Domaines d'authentification qui exigent une vraie popup : on les ouvre dans
 // une fenêtre enfant partageant la session, sinon le SSO casse.
@@ -135,6 +140,10 @@ class ViewManager {
     this.boundsCotes = null;
     this.sleepTimer = null;
     this.onEvent = () => {};
+    this.cadre = creerCadre({
+      courante: () => this.current,
+      emettre: (couleur) => this.onEvent('cadre-couleur', { couleur })
+    });
   }
 
   attach(window) {
@@ -151,7 +160,10 @@ class ViewManager {
   set current(vue) {
     const change = vue !== this._current;
     this._current = vue;
-    if (vue && change) extensions.activerOnglet(vue.webContents);
+    if (vue && change) {
+      extensions.activerOnglet(vue.webContents);
+      this.cadre.montrer(vue);
+    }
   }
 
   // --- extensions ----------------------------------------------------------
@@ -403,6 +415,8 @@ class ViewManager {
       }
     });
     view.setBackgroundColor('#ffffff');
+    view.setBorderRadius(RAYON);
+    this.cadre.suivre(view);
     view.webContents.setUserAgent(uaFor(service));
     this.views.set(serviceId, view);
     this.wire(view, serviceId);
@@ -449,6 +463,8 @@ class ViewManager {
       }
     });
     view.setBackgroundColor('#ffffff');
+    view.setBorderRadius(RAYON);
+    this.cadre.suivre(view);
     this.views.set(tabId, view);
     this.wireTab(view, tabId);
     this.suivreOnglet(view);
@@ -766,6 +782,7 @@ class ViewManager {
     this.lastActiveAt.set(tabId, Date.now());
     this.window.contentView.addChildView(view);
     view.setBounds(this.geometrie());
+    view.setBorderRadius(this.pleinEcran ? 0 : RAYON);
     view.setVisible(!this.overlay);
     if (!this.overlay) view.webContents.focus();
 
@@ -964,6 +981,7 @@ class ViewManager {
     this.lastActiveAt.set(serviceId, Date.now());
     this.window.contentView.addChildView(view);
     view.setBounds(this.geometrie());
+    view.setBorderRadius(this.pleinEcran ? 0 : RAYON);
     view.setVisible(!this.overlay);
     if (!this.overlay) view.webContents.focus();
     this.emitNavState(serviceId);
@@ -1121,6 +1139,7 @@ class ViewManager {
       this.currentId = null;
     }
     this.sortieVideo = id;
+    view.setBorderRadius(0);
     return { view, id };
   }
 
@@ -1228,7 +1247,10 @@ class ViewManager {
    * La fenêtre peut aussi changer d'écran en cours de route.
    */
   appliquerBounds() {
-    if (this.current) this.current.setBounds(this.geometrie());
+    if (this.current) {
+      this.current.setBounds(this.geometrie());
+      this.current.setBorderRadius(this.pleinEcran ? 0 : RAYON);
+    }
     // L'autre côté s'efface le temps d'un plein écran vidéo : il passerait
     // par-dessus la vidéo agrandie.
     const secondaire = this.secondaire;

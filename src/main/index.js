@@ -329,6 +329,7 @@ function createWindow() {
       closeTab(payload.tabId);
     }
     if (type === 'media-present') send('media:present', payload);
+    if (type === 'cadre-couleur') send('cadre:couleur', payload.couleur);
     if (type === 'download-started') {
       telechargements = [
         {

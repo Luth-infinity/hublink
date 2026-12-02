@@ -26,6 +26,7 @@ import { EcranPartage } from '@/components/EcranPartage';
 import { WhatsNewDialog } from '@/components/WhatsNewDialog';
 import { Recherche } from '@/components/Recherche';
 import { getLanguage, setLanguage, t } from '@/lib/i18n';
+import { couleursCadre } from '@/lib/cadre';
 
 const api = window.hublink;
 const isMac = api.platform === 'darwin';
@@ -106,6 +107,17 @@ export default function App() {
       root.style.removeProperty('--tint-line');
     }
   }, [filteredColor, isDark]);
+
+  // Le cadre suit la couleur de la page affichée (relevée par le principal).
+  React.useEffect(
+    () =>
+      api.cadre.onCouleur((couleur) => {
+        const root = document.documentElement;
+        for (const [nom, valeur] of Object.entries(couleursCadre(couleur))) root.style.setProperty(nom, valeur);
+        root.classList.add('cadre-page');
+      }),
+    []
+  );
 
   const service = state?.services.find((s) => s.id === state.activeServiceId) ?? null;
   const account = state?.accounts.find((a) => a.id === service?.accountId) ?? null;
@@ -585,7 +597,7 @@ export default function App() {
           />
 
           <main className="flex min-w-0 flex-1 flex-col">
-            <div ref={contentRef} className="relative min-h-0 flex-1 overflow-hidden bg-shell">
+            <div ref={contentRef} data-page className="relative min-h-0 flex-1 overflow-hidden bg-shell">
               {/* La page figée, le temps d'une modale. Elle occupe exactement
                   la place de la vue native qu'elle remplace, donc rien ne
                   bouge à l'écran au moment du masquage. `object-cover` parce

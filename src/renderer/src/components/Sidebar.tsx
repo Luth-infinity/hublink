@@ -455,7 +455,7 @@ function SidebarImpl({
     const label = (tab: Tab) => tab.title || hostOf(tab.url);
 
     return (
-      <aside
+      <aside data-panneau
         className={cn(
           'flex shrink-0 flex-col border-r border-shell-border bg-shell',
           collapsed ? 'w-14' : 'w-[248px]'
@@ -667,7 +667,7 @@ function SidebarImpl({
     };
 
     return (
-      <aside className="flex w-14 shrink-0 flex-col border-r border-shell-border bg-shell">
+      <aside data-panneau className="flex w-14 shrink-0 flex-col border-r border-shell-border bg-shell">
         <AccountSwitch
           accounts={accounts}
           activeAccountIds={activeAccountIds}
@@ -750,7 +750,7 @@ function SidebarImpl({
   // --- panneau complet ------------------------------------------------------
 
   return (
-    <aside className="flex w-[248px] shrink-0 flex-col border-r border-shell-border bg-shell">
+    <aside data-panneau className="flex w-[248px] shrink-0 flex-col border-r border-shell-border bg-shell">
       {accounts.length > 0 && (
         <div className="p-2 pb-0">
           <AccountSwitch

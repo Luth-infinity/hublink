@@ -314,6 +314,10 @@ declare global {
         onPresent(handler: (m: { id: string; present: boolean }) => void): () => void;
       };
 
+      cadre: {
+        onCouleur(handler: (couleur: string) => void): () => void;
+      };
+
       nav: {
         back(): Promise<void>;
         forward(): Promise<void>;
