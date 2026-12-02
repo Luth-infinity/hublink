@@ -82,10 +82,8 @@ contextBridge.exposeInMainWorld('hublink', {
   cadre: {
     onCouleur: (handler) => on('cadre:couleur', handler),
     regler: (on) => invoke('app:set-cadre-couleur', on),
-    // La page qu'on quitte au raccourci « précédent », à faire reculer.
-    onTransition: (handler) => on('vue:transition', handler),
-    transitionPrete: (no) => ipcRenderer.send('vue:transition-prete', no),
-    onTransitionPartie: (handler) => on('vue:transition-partie', handler)
+    // Les boutons natifs de la fenêtre, à teindre comme la barre (Windows).
+    barre: (couleurs) => ipcRenderer.send('fenetre:barre', couleurs)
   },
 
   nav: {
@@ -133,6 +131,7 @@ contextBridge.exposeInMainWorld('hublink', {
   onUpdateAvailable: (handler) => on('update:available', handler),
   overlay: {
     setInteractive: (on) => ipcRenderer.send('overlay:interactive', on),
+    suivre: (on) => ipcRenderer.send('overlay:suivre', on),
     pret: () => ipcRenderer.send('overlay:pret')
   },
 

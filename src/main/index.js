@@ -95,6 +95,19 @@ let panneau = null;
 // calque devenait réceptif sans rien dessiner et avalait tous les clics de la
 // fenêtre. Il annonce donc lui-même qu'il écoute (`overlay:pret`).
 let calquePret = false;
+// Le calque ne suit le pointeur que s'il a de quoi le recevoir : un message ou
+// des suggestions. Sous Windows, une fenêtre qui laisse passer les clics mais
+// reçoit les mouvements (`forward`) impose quand même son curseur : posé sur
+// toute la fenêtre pour un simple aperçu au survol, il faisait clignoter la
+// main des boutons du panneau avec sa flèche à chaque mouvement.
+let calqueSuit = false;
+
+/** Rend le calque transparent à la souris, en lui transmettant ses mouvements seulement s'il en a l'usage. */
+function calqueTransparent(transparent) {
+  if (!calque || calque.isDestroyed()) return;
+  if (transparent) calque.setIgnoreMouseEvents(true, { forward: calqueSuit });
+  else calque.setIgnoreMouseEvents(false);
+}
 let attenteCalque = [];
 function quandCalquePret(fn) {
   if (calquePret) fn();
@@ -141,7 +154,7 @@ function pousserPanneau() {
  */
 function majReceptiviteCalque() {
   if (!calque || calque.isDestroyed()) return;
-  calque.setIgnoreMouseEvents(!calquePret || (!panneau && !menuEnCours), { forward: true });
+  calqueTransparent(!calquePret || (!panneau && !menuEnCours));
 }
 
 // Actions proposées dans un message. La fonction ne peut pas traverser l'IPC :
@@ -209,7 +222,8 @@ function ensureCalque() {
   // Transparente aux clics : la page dessous doit rester utilisable. Les
   // mouvements sont tout de même transmis, ce qui permet au calque de savoir
   // quand le pointeur entre sur un message et de redevenir réceptif.
-  calque.setIgnoreMouseEvents(true, { forward: true });
+  calqueSuit = false;
+  calqueTransparent(true);
   calque.setBounds(win.getContentBounds());
 
   const rendererDist = path.join(__dirname, '..', 'renderer', 'dist', 'index.html');
@@ -221,6 +235,7 @@ function ensureCalque() {
   // Un rechargement (plantage du rendu) repart sans écouteurs.
   calque.webContents.on('did-start-loading', () => {
     calquePret = false;
+    calqueSuit = false;
     majReceptiviteCalque();
   });
   calque.once('ready-to-show', () => {
@@ -268,6 +283,10 @@ function toast(variant, message, action) {
   planifierFermetureCalque();
 }
 
+// La hauteur de la barre d'outils du shell (`h-11`) moins son trait du bas,
+// qui reste visible sous les boutons de la fenêtre.
+const HAUTEUR_BARRE = 42;
+
 function createWindow() {
   const state = store.load();
   win = new BrowserWindow({
@@ -278,7 +297,21 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#20242c' : '#f5f6f8',
-    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+    // Sous Windows, la barre de titre native ne sait être que claire ou
+    // sombre : elle tranchait sur un cadre aux couleurs de la page. Elle est
+    // donc cachée, la barre d'outils du shell prend sa place (elle est déjà
+    // déplaçable), et seuls les trois boutons natifs restent, teints comme
+    // elle (`fenetre:barre`). Leur zone est réservée par `titlebar-area-*`.
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
+    ...(process.platform === 'darwin'
+      ? {}
+      : {
+          titleBarOverlay: {
+            color: nativeTheme.shouldUseDarkColors ? '#20242c' : '#f5f6f8',
+            symbolColor: nativeTheme.shouldUseDarkColors ? '#f2f2f4' : '#24262d',
+            height: HAUTEUR_BARRE
+          }
+        }),
     // Windows et Linux dessinent le menu dans la fenêtre, juste sous la barre
     // de titre : autant de hauteur volée à la page, pour des entrées déjà
     // accessibles ailleurs. On le masque sans le supprimer — les accélérateurs
@@ -327,29 +360,6 @@ function createWindow() {
   if (state.window.maximized) win.maximize();
   views.attach(win);
   views.startSleepWatcher();
-  // La transition du raccourci « précédent » : le shell peint l'image de la
-  // page qu'on quitte, puis le dit. La nouvelle vue ne paraît qu'après, sinon
-  // elle monterait sur un trou.
-  let transitionNo = 0;
-  views.transition = (image) =>
-    new Promise((resolve) => {
-      const no = ++transitionNo;
-      const fin = () => {
-        clearTimeout(minuteur);
-        ipcMain.removeListener('vue:transition-prete', pret);
-        resolve();
-      };
-      const pret = (_e, recu) => recu === no && fin();
-      const minuteur = setTimeout(fin, 120);
-      ipcMain.on('vue:transition-prete', pret);
-      send('vue:transition', { no, image });
-    });
-  // La nouvelle page a peint : l'ancienne commence à reculer au même instant.
-  // Le numéro est pris à la préparation, un signal en retard ne lance pas la suivante.
-  views.transitionPartie = () => {
-    const no = transitionNo;
-    return () => send('vue:transition-partie', no);
-  };
 
   views.onEvent = (type, payload) => {
     // Badge et favicon changent très souvent : on envoie le seul delta, pas
@@ -834,7 +844,13 @@ function registerIpc() {
     // pointeur, qui ne connaît que les messages, la lèverait sans le savoir et
     // rendrait le menu incliquable.
     if (panneau || menuEnCours) return;
-    if (calque && !calque.isDestroyed()) calque.setIgnoreMouseEvents(!on, { forward: true });
+    calqueTransparent(!on);
+  });
+
+  ipcMain.on('overlay:suivre', (e, on) => {
+    if (!calque || calque.isDestroyed() || e.sender !== calque.webContents) return;
+    calqueSuit = Boolean(on);
+    majReceptiviteCalque();
   });
 
   // Le pointeur vient d'entrer dans une page. Le shell et le calque n'ont pas
@@ -1245,6 +1261,14 @@ function registerIpc() {
     if (!state.apercus) views.apercus.clear();
     store.save();
     pushState();
+  });
+
+  // Les boutons de la fenêtre prennent la couleur de la barre d'outils.
+  ipcMain.on('fenetre:barre', (e, couleurs) => {
+    if (process.platform === 'darwin' || !win || win.isDestroyed() || e.sender !== win.webContents) return;
+    const hex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+    if (!couleurs || !hex(couleurs.fond) || !hex(couleurs.symboles)) return;
+    win.setTitleBarOverlay({ color: couleurs.fond, symbolColor: couleurs.symboles, height: HAUTEUR_BARRE });
   });
 
   ipcMain.handle('app:set-cadre-couleur', (_e, on) => {
@@ -1940,10 +1964,7 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     raccourcis.brancher({
       lire: () => store.load().raccourciPrecedent,
-      declencher: () => {
-        views.fonduDemande = Date.now();
-        send('app:shortcut', { type: 'previous' });
-      }
+      declencher: () => send('app:shortcut', { type: 'previous' })
     });
     buildMenu();
     createWindow();

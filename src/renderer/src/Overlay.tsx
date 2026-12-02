@@ -112,11 +112,19 @@ export default function Overlay() {
   React.useEffect(() => api.overlay.pret(), []);
 
   const dernierPoint = React.useRef({ x: -1, y: -1 });
+  const suit = React.useRef(false);
 
   // Le pointeur ne nous est signalé que parce que la fenêtre transmet ses
   // mouvements. Sans panneau ouvert, on ne devient réceptif que sur un message.
   React.useEffect(() => {
     const evaluer = () => {
+      // Sans message ni suggestions, le principal cesse de nous transmettre le
+      // pointeur : notre curseur se disputait celui du panneau dessous.
+      const aSuivre = Boolean(document.querySelector('[data-sonner-toast], [data-suggestions]'));
+      if (aSuivre !== suit.current) {
+        suit.current = aSuivre;
+        api.overlay.suivre(aSuivre);
+      }
       if (panneau || menu) return;
       const { x, y } = dernierPoint.current;
       const sur = x >= 0 && surUnMessage(x, y);

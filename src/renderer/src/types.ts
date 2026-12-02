@@ -334,9 +334,7 @@ declare global {
       cadre: {
         onCouleur(handler: (couleur: string) => void): () => void;
         regler(on: boolean): Promise<void>;
-        onTransition(handler: (depart: { no: number; image: string }) => void): () => void;
-        transitionPrete(no: number): void;
-        onTransitionPartie(handler: (no: number) => void): () => void;
+        barre(couleurs: { fond: string; symboles: string }): void;
       };
 
       nav: {
@@ -398,7 +396,7 @@ declare global {
       whatsNew(): Promise<WhatsNew | null>;
       whatsNewSeen(version: string): void;
       onUpdateAvailable(handler: (update: Update) => void): () => void;
-      overlay: { setInteractive(on: boolean): void; pret(): void };
+      overlay: { setInteractive(on: boolean): void; suivre(on: boolean): void; pret(): void };
       suggestions: {
         demander(texte: string, ancre: { x: number; y: number; width: number; height: number }): void;
         deplacer(delta: number): void;

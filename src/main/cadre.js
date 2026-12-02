@@ -36,9 +36,10 @@ function dominante(image) {
 /**
  * @param {{ courante: () => import('electron').WebContentsView | null,
  *           actif: () => boolean,
+ *           enVue?: () => boolean,
  *           emettre: (couleur: string) => void }} options
  */
-function creerCadre({ courante, actif, emettre }) {
+function creerCadre({ courante, actif, emettre, enVue = () => true }) {
   const memoire = new WeakMap(); // vue → dernière couleur lue
   let derniere = null;
 
@@ -66,9 +67,10 @@ function creerCadre({ courante, actif, emettre }) {
   }
 
   // Les pages changent de thème, ouvrent un document plein écran… sans
-  // naviguer : un relevé régulier de la seule vue affichée suffit, la capture
-  // ne fait que quelques centaines de pixels.
-  setInterval(() => relever(courante()), RELEVE_MS).unref?.();
+  // naviguer : un relevé régulier de la seule vue affichée suffit. Seulement
+  // quand la fenêtre est au premier plan : chaque capture demande une image au
+  // compositeur, inutile pour une fenêtre qu'on ne regarde pas.
+  setInterval(() => enVue() && relever(courante()), RELEVE_MS).unref?.();
 
   return {
     /** Branche les relevés sur les chargements d'une vue. */

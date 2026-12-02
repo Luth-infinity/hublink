@@ -12,7 +12,6 @@ import type {
   Update,
   WhatsNew
 } from '@/types';
-import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { accountTints, useSyncedTheme } from '@/lib/theme';
 import { drawOverlayBadge } from '@/lib/badge';
@@ -31,6 +30,30 @@ import { cadreSombre, couleursCadre } from '@/lib/cadre';
 
 const api = window.hublink;
 const isMac = api.platform === 'darwin';
+
+/**
+ * Une couleur CSS quelconque (oklch, color-mix, rgb…) en #rrggbb : la seule
+ * forme qu'accepte la barre native. Le navigateur la résout pour nous.
+ */
+function enHex(couleur: string): string | null {
+  const toile = document.createElement('canvas');
+  toile.width = toile.height = 1;
+  const ctx = toile.getContext('2d', { willReadFrequently: true });
+  if (!ctx || !couleur.trim()) return null;
+  ctx.fillStyle = '#000000';
+  ctx.fillStyle = couleur.trim();
+  ctx.fillRect(0, 0, 1, 1);
+  const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+  return '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
+/** Teint les boutons natifs de la fenêtre comme la barre d'outils (Windows). */
+function accorderBarre(fond: string, texte: string) {
+  if (isMac) return;
+  const f = enHex(fond);
+  const s = enHex(texte);
+  if (f && s) api.cadre.barre({ fond: f, symboles: s });
+}
 
 export default function App() {
   const [state, setState] = React.useState<AppState | null>(null);
@@ -130,8 +153,23 @@ export default function App() {
       for (const [nom, valeur] of Object.entries(couleursCadre(couleur))) root.style.setProperty(nom, valeur);
       root.classList.add('cadre-page');
       setSombreCadre(cadreSombre(couleur));
+      // La cible, pas la valeur lue : la barre est en pleine transition.
+      const cible = couleursCadre(couleur);
+      accorderBarre(cible['--cadre-carte'], cible['--cadre-texte']);
     });
   }, []);
+  // Couleur de la page coupée : la barre reprend celles du thème (et de la
+  // teinte du compte), lues une fois posées.
+  React.useEffect(() => {
+    if (couleurPage) return;
+    const image = requestAnimationFrame(() => {
+      const barre = document.querySelector('[data-barre-outils]');
+      if (!barre) return;
+      const style = getComputedStyle(barre);
+      accorderBarre(style.backgroundColor, style.color);
+    });
+    return () => cancelAnimationFrame(image);
+  }, [couleurPage, isDark, filteredColor]);
   React.useEffect(() => {
     if (couleurPage) return;
     const root = document.documentElement;
@@ -139,35 +177,6 @@ export default function App() {
     for (const nom of Object.keys(couleursCadre('#ffffff'))) root.style.removeProperty(nom);
     setSombreCadre(null);
   }, [couleurPage]);
-
-  // Au raccourci « précédent », la page qu'on quitte reste ici, sous la vue,
-  // et recule pendant que la nouvelle monte. Décodée avant de répondre : une
-  // image qui se peint une frame trop tard laisserait voir le cadre vide.
-  // Elle ne recule qu'au signal du principal (`parti`), quand la nouvelle page
-  // a peint : partie plus tôt, elle s'effaçait sur une page encore absente.
-  const [depart, setDepart] = React.useState<{ no: number; image: string; parti: boolean } | null>(null);
-  React.useEffect(
-    () =>
-      api.cadre.onTransition(({ no, image }) => {
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return api.cadre.transitionPrete(no);
-        const img = new Image();
-        img.src = image;
-        img
-          .decode()
-          .catch(() => {})
-          .then(() => {
-            setDepart({ no, image, parti: false });
-            // Sans signal, elle part quand même : une image figée resterait sous la page.
-            setTimeout(() => setDepart((d) => (d?.no === no ? { ...d, parti: true } : d)), 600);
-            requestAnimationFrame(() => requestAnimationFrame(() => api.cadre.transitionPrete(no)));
-          });
-      }),
-    []
-  );
-  React.useEffect(
-    () => api.cadre.onTransitionPartie((no) => setDepart((d) => (d?.no === no && !d.parti ? { ...d, parti: true } : d))),
-    []
-  );
 
   const service = state?.services.find((s) => s.id === state.activeServiceId) ?? null;
   const account = state?.accounts.find((a) => a.id === service?.accountId) ?? null;
@@ -693,19 +702,6 @@ export default function App() {
                   accounts={state.accounts}
                   isDark={isDark}
                   images={fonds}
-                />
-              )}
-              {depart && (
-                <img
-                  key={depart.no}
-                  src={depart.image}
-                  alt=""
-                  aria-hidden
-                  className={cn(
-                    'pointer-events-none absolute inset-0 size-full rounded-[var(--cadre-rayon,0)] object-cover object-top',
-                    depart.parti && 'recule'
-                  )}
-                  onAnimationEnd={() => setDepart((d) => (d?.no === depart.no ? null : d))}
                 />
               )}
               {fond && !partage && (

@@ -421,12 +421,16 @@ export function Toolbar({
 
   return (
     <div
+      data-barre-outils
       className={cn(
-        'drag flex h-11 shrink-0 items-center gap-1 border-b-2 border-shell-border bg-shell-raised pr-2',
+        'drag flex h-11 shrink-0 items-center gap-1 border-b-2 border-shell-border bg-shell-raised',
         // Réserve la zone des feux macOS (x 16 -> 70) : sans cela ils
         // chevauchent le premier contrôle.
         isMac ? 'pl-[86px]' : 'pl-2'
       )}
+      // Sous Windows, les boutons natifs de la fenêtre se posent à droite de
+      // la barre : on leur laisse leur zone. Ailleurs, la marge habituelle.
+      style={{ paddingRight: 'calc(100% - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100%) + 8px)' }}
     >
       <div className="no-drag flex items-center gap-0.5">
         <Button

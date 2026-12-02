@@ -613,24 +613,40 @@ presque blanc sur Gmail.
   utilisateurs voulaient garder leur thème. Les cartes restent : la classe `cadre`
   porte la mise en page, `cadre-page` seulement les couleurs. Coupé, le principal
   ne capture plus rien, et `relancer()` renvoie la couleur dès qu'on rallume.
-- **Ctrl+Tab joue une transition** (380 ms, `poserDepart` puis `fondre` dans
-  `views.js`) : la bascule paraissait brutale, et un simple fondu de 180 ms (0.7.9)
-  passait inaperçu. L'ancienne page est capturée avant d'être masquée, posée dans
-  le shell sous la vue (`vue:transition`, classe `recule`) où elle recule et
-  s'efface ; la nouvelle monte en opacité et se pose (échelle 1,04 → 1) sur un
-  fond de vue transparent. Le principal attend que le shell ait décodé et peint
-  l'image (`vue:transition-prete`, 120 ms au plus). **Les deux animations partent
-  ensemble, quand la nouvelle page a peint deux images** (`__hublinkMonte`, puis
-  `vue:transition-partie`) : une page qui sort de l'état masqué cale de 120 à
-  170 ms (mesuré sur Discord, Notion, Gmail), et partie plus tôt l'animation
-  sautait son premier tiers. Après le départ, une image toutes les 7 ms. Le
-  raccourci date sa demande (`fonduDemande`), le `show` qui suit la consomme. Ni
-  les clics du panneau, ni l'écran partagé, ni le plein écran ne l'ont.
+- **La bascule ne s'anime pas, elle se relaie** (`poser` dans `views.js`) : la
+  nouvelle vue est posée tout de suite, sous l'ancienne, qui ne part qu'une fois
+  la nouvelle peinte (deux `requestAnimationFrame`, 150 ms au plus). Pas de fond
+  blanc, pas d'attente : le `show` répond en 10 à 40 ms. La 0.8.0 animait Ctrl+Tab
+  (capture de la page quittée en plein format, JPEG envoyé au shell, recul et
+  montée en 380 ms) : un bon quart de seconde avant que la page ne paraisse,
+  jugé « carrément moins fluide ». Ne pas y revenir.
+- Les couleurs du cadre fondent en 220 ms : à 600 ms elles traînaient derrière
+  une page déjà là. Le relevé périodique ne capture que si la fenêtre a le focus.
 - **La sélection du panneau glisse** d'une ligne à l'autre (`useSelectionGlissee`,
-  `lib/glissiere.ts`, même durée), au clic comme au raccourci : un fond unique posé
+  `lib/glissiere.ts`, 200 ms), au clic comme au raccourci : un fond unique posé
   sous les lignes dans la liste `[data-glissiere]` (`isolate`, `z-index: -1`).
-  L'ancienne ligne se retrouve par son `data-apercu` : les lignes sont des
-  composants déclarés dans le rendu, remontées à chaque fois.
+- **Les lignes du panneau sont des fonctions appelées** (`{ServiceRow({ … })}`),
+  jamais des composants `<ServiceRow />` : déclarées dans le rendu, elles
+  changeaient de type à chaque fois et React remontait tout le panneau. Une
+  bascule fait plusieurs rendus : logos rechargés, surlignage repeint, la
+  sélection clignotait. Mesuré après : zéro ligne remontée sur dix bascules.
+- **Sous Windows, la barre de titre native est cachée** (`titleBarStyle: 'hidden'`
+  et `titleBarOverlay`) : elle ne savait être que claire ou sombre et tranchait
+  sur le cadre. La barre d'outils du shell prend le haut ; les trois boutons
+  natifs restent, teints comme elle (`fenetre:barre`, couleurs ramenées en
+  `#rrggbb` par une toile). Leur zone se réserve par `env(titlebar-area-*)`.
+- **Un logo dont le pourtour a la couleur du fond reçoit un liseré**
+  (`ServiceIcon.tsx`) : le carré blanc de Notion disparaissait sur une carte
+  blanche, la moyenne seule ne le voyait pas.
+
+## Le calque ne suit le pointeur que s'il en a l'usage
+
+Sous Windows, une fenêtre qui laisse passer les clics mais reçoit les mouvements
+(`setIgnoreMouseEvents(true, { forward: true })`) impose quand même son curseur.
+Depuis l'aperçu au survol, le calque restait ouvert sur toute la fenêtre pendant
+qu'on survolait le panneau : la main des boutons et sa flèche alternaient à chaque
+mouvement. Le calque dit désormais s'il a un message ou des suggestions à l'écran
+(`overlay:suivre`) ; sinon il est transparent sans `forward` (`calqueTransparent`).
 
 ## Les couleurs de compte sont libres, leur affichage non
 

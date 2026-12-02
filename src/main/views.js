@@ -17,9 +17,10 @@ const { creerCadre } = require('./cadre');
 // paraisse posée, comme une carte. Pas en plein écran ni dans la fenêtre vidéo.
 const RAYON = 10;
 
-// La transition du raccourci « précédent » : l'ancienne page recule et s'efface
-// pendant que la nouvelle monte. Même durée que l'animation du shell (`recule`).
-const FONDU_MS = 380;
+// Le temps qu'on laisse au plus à la nouvelle page pour peindre avant de
+// retirer l'ancienne, posée au-dessus d'elle. Au-delà, mieux vaut un instant
+// de page en retard qu'une bascule qui traîne.
+const RELAIS_MS = 150;
 
 // Domaines d'authentification qui exigent une vraie popup : on les ouvre dans
 // une fenêtre enfant partageant la session, sinon le SSO casse.
@@ -150,6 +151,7 @@ class ViewManager {
     this.cadre = creerCadre({
       courante: () => this.current,
       actif: () => store.load().cadreCouleur,
+      enVue: () => Boolean(this.window && !this.window.isDestroyed() && this.window.isFocused()),
       emettre: (couleur) => this.onEvent('cadre-couleur', { couleur })
     });
   }
@@ -178,85 +180,56 @@ class ViewManager {
   }
 
   /**
-   * Le raccourci « précédent » joue une transition : passer d'un service à
-   * l'autre en un éclair paraissait brutal. La bascule passe par le shell,
-   * d'où cette demande datée, consommée par le `show` qui suit.
-   */
-  fonduAttendu() {
-    const attendu = Date.now() - this.fonduDemande < 1000;
-    this.fonduDemande = 0;
-    return attendu;
-  }
-
-  /**
-   * Pose l'image de la page qu'on quitte dans le shell, sous la vue, avant de
-   * la masquer : c'est elle qui recule pendant que la nouvelle page monte. Une
-   * vue native ne s'anime pas, son image si. Rien ne part si la capture ou le
-   * shell traînent : mieux vaut un fondu simple qu'une bascule retardée.
-   */
-  async poserDepart(vue) {
-    if (!this.transition || !vue || vue.webContents.isDestroyed()) return;
-    try {
-      const prise = await Promise.race([vue.webContents.capturePage(), new Promise((r) => setTimeout(r, 120))]);
-      if (!prise || prise.isEmpty()) return;
-      const { width } = vue.getBounds();
-      const image = `data:image/jpeg;base64,${prise.resize({ width, quality: 'good' }).toJPEG(80).toString('base64')}`;
-      await this.transition(image);
-    } catch {
-      // Page en cours de destruction : la nouvelle arrive en fondu seule.
-    }
-  }
-
-  /**
-   * La page monte en opacité et se pose (léger zoom vers sa taille, un fondu
-   * seul passait inaperçu) sur un fond de vue transparent : dessous, on voit
-   * l'image de l'ancienne page qui recule, ou à défaut la couleur du cadre,
-   * jamais du blanc. Lancé avant d'afficher la vue, sans l'attendre plus de 60 ms.
+   * Passe d'une vue à l'autre sans trou ni attente. La nouvelle est posée
+   * tout de suite, SOUS l'ancienne, qui ne part qu'une fois la nouvelle peinte :
+   * une page qui sort de l'état masqué cale au début (mesuré sur Discord, 117
+   * puis 56 ms sans image) et laisserait voir son fond blanc.
    *
-   * Une page qui sort de l'état masqué cale au début : mesuré sur Discord, 117 puis
-   * 56 ms sans image. Partie tout de suite, l'animation sautait son premier tiers.
-   * La page reste donc invisible jusqu'à sa deuxième image peinte, et ce n'est
-   * qu'alors que les deux animations démarrent ensemble (`transitionPartie`).
+   * Jusqu'à la 0.8.0, le raccourci « précédent » capturait la page quittée en
+   * entier, l'envoyait au shell en JPEG et animait les deux : un bon quart de
+   * seconde avant que la nouvelle page ne paraisse. La bascule paraissait
+   * molle ; ne pas y revenir.
    */
-  async fondre(vue) {
-    const wc = vue.webContents;
-    if (wc.isDestroyed()) return;
-    vue.setBackgroundColor('#00000000');
-    const partir = this.transitionPartie?.() ?? (() => {});
-    // Préparée et attendue avant d'afficher la vue : sans la retenue d'opacité,
-    // la page se montrerait pleine une image avant de commencer à monter.
-    const preparer = wc
-      .executeJavaScript(
-        `window.__hublinkMonte = new Promise((fini) => {
-          if (matchMedia('(prefers-reduced-motion: reduce)').matches) return fini(0);
-          const html = document.documentElement;
-          const tenir = html.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1000 });
-          let parti = false;
-          const go = () => {
-            if (parti) return;
-            parti = true;
-            tenir.cancel();
-            const centre = '50% ' + (scrollY + innerHeight / 2) + 'px';
-            html.animate(
-              [
-                { opacity: 0, transform: 'scale(1.04)', transformOrigin: centre },
-                { opacity: 1, transform: 'none', transformOrigin: centre }
-              ],
-              { duration: ${FONDU_MS}, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
-            );
-            fini(0);
-          };
-          requestAnimationFrame(() => requestAnimationFrame(go));
-          setTimeout(go, 300);
-        }); 0`
-      )
+  poser(view, id) {
+    const ancienne = this.current && this.current !== view ? this.current : null;
+    const ancienId = this.currentId;
+    this.current = view;
+    this.currentId = id;
+    // Une page encore en relais d'une bascule précédente : elle n'a plus rien
+    // à couvrir, sauf si c'est justement elle qu'on rappelle.
+    if (this.sortante && this.sortante !== view) this.retirer(this.sortante);
+    this.sortante = null;
+    if (ancienne) this.retenirApercu(ancienId, ancienne);
+
+    this.window.contentView.addChildView(view);
+    view.setBounds(this.geometrie());
+    view.setBorderRadius(this.pleinEcran ? 0 : RAYON);
+    view.setVisible(!this.overlay);
+    if (!this.overlay) view.webContents.focus();
+    if (!ancienne) return;
+
+    // Sous une modale, aucune vue n'est montrée : rien à couvrir.
+    if (this.overlay || this.pleinEcran) return this.retirer(ancienne);
+    // Reposée en dernier, elle passe au-dessus de la nouvelle.
+    this.window.contentView.addChildView(ancienne);
+    this.sortante = ancienne;
+    const wc = view.webContents;
+    const peinte = wc
+      .executeJavaScript('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(0))))')
       .catch(() => {});
-    await Promise.race([preparer, new Promise((r) => setTimeout(r, 60))]);
-    wc.executeJavaScript('window.__hublinkMonte').then(partir, partir);
-    // Le shell lance quand même le recul si la page ne répond pas.
-    setTimeout(partir, 400);
-    clearTimeout(this.minuteurFondu);
-    this.minuteurFondu = setTimeout(() => wc.isDestroyed() || vue.setBackgroundColor('#ffffff'), FONDU_MS + 500);
+    Promise.race([peinte, new Promise((r) => setTimeout(r, RELAIS_MS))]).then(() => {
+      if (this.sortante !== ancienne) return;
+      this.sortante = null;
+      this.retirer(ancienne);
+    });
+  }
+
+  /** Masque une vue et la sort de la fenêtre, sauf si elle est revenue à l'écran entre-temps. */
+  retirer(vue) {
+    if (!vue || vue === this.current || vue === this.secondaire) return;
+    if (vue.webContents.isDestroyed()) return;
+    vue.setVisible(false);
+    this.window?.contentView.removeChildView(vue);
   }
 
   oublierApercu(id) {
@@ -888,30 +861,18 @@ class ViewManager {
     // avec le shell dedans.
     if (this.current !== view) this.quitterPleinEcran(this.pleinEcran);
 
-    const transition = this.fonduAttendu() && !this.pleinEcran && !this.split && Boolean(view);
-    if (transition && this.current && this.current !== view) {
-      await this.poserDepart(this.current);
-      if (demande !== this.demande) return;
+    if (!view) {
+      if (this.current) {
+        this.retenirApercu(this.currentId, this.current);
+        this.current.setVisible(false);
+        this.window.contentView.removeChildView(this.current);
+      }
+      this.current = null;
+      this.currentId = null;
+      return;
     }
-    if (this.current && this.current !== view) {
-      this.retenirApercu(this.currentId, this.current);
-      this.current.setVisible(false);
-      this.window.contentView.removeChildView(this.current);
-    }
-    this.current = view || null;
-    this.currentId = view ? tabId : null;
-    if (!view) return;
-
-    if (transition) {
-      await this.fondre(view);
-      if (demande !== this.demande) return;
-    }
+    this.poser(view, tabId);
     this.lastActiveAt.set(tabId, Date.now());
-    this.window.contentView.addChildView(view);
-    view.setBounds(this.geometrie());
-    view.setBorderRadius(this.pleinEcran ? 0 : RAYON);
-    view.setVisible(!this.overlay);
-    if (!this.overlay) view.webContents.focus();
 
     const wc = view.webContents;
     this.onEvent('nav-state', {
@@ -1097,30 +1058,18 @@ class ViewManager {
     // avec le shell dedans.
     if (this.current !== view) this.quitterPleinEcran(this.pleinEcran);
 
-    const transition = this.fonduAttendu() && !this.pleinEcran && !this.split && Boolean(view);
-    if (transition && this.current && this.current !== view) {
-      await this.poserDepart(this.current);
-      if (demande !== this.demande) return;
+    if (!view) {
+      if (this.current) {
+        this.retenirApercu(this.currentId, this.current);
+        this.current.setVisible(false);
+        this.window.contentView.removeChildView(this.current);
+      }
+      this.current = null;
+      this.currentId = null;
+      return;
     }
-    if (this.current && this.current !== view) {
-      this.retenirApercu(this.currentId, this.current);
-      this.current.setVisible(false);
-      this.window.contentView.removeChildView(this.current);
-    }
-    this.current = view || null;
-    this.currentId = view ? serviceId : null;
-    if (!view) return;
-
-    if (transition) {
-      await this.fondre(view);
-      if (demande !== this.demande) return;
-    }
+    this.poser(view, serviceId);
     this.lastActiveAt.set(serviceId, Date.now());
-    this.window.contentView.addChildView(view);
-    view.setBounds(this.geometrie());
-    view.setBorderRadius(this.pleinEcran ? 0 : RAYON);
-    view.setVisible(!this.overlay);
-    if (!this.overlay) view.webContents.focus();
     this.emitNavState(serviceId);
     if (this.split) this.emitSplit();
   }

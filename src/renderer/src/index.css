@@ -625,13 +625,13 @@ html.cadre-page {
   --shell-active: var(--cadre-actif);
   --shell-input: var(--cadre-survol);
   transition:
-    --cadre-fond 0.6s cubic-bezier(0.4, 0, 0.2, 1),
-    --cadre-carte 0.6s cubic-bezier(0.4, 0, 0.2, 1),
-    --cadre-texte 0.6s cubic-bezier(0.4, 0, 0.2, 1),
-    --cadre-discret 0.6s cubic-bezier(0.4, 0, 0.2, 1),
-    --cadre-survol 0.6s cubic-bezier(0.4, 0, 0.2, 1),
-    --cadre-actif 0.6s cubic-bezier(0.4, 0, 0.2, 1),
-    --cadre-ligne 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    --cadre-fond 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    --cadre-carte 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    --cadre-texte 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    --cadre-discret 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    --cadre-survol 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    --cadre-actif 0.22s cubic-bezier(0.4, 0, 0.2, 1),
+    --cadre-ligne 0.22s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 html.cadre [data-panneau] {
@@ -665,32 +665,6 @@ html.cadre-page [data-panneau] [role='switch'][data-state='unchecked'] {
 }
 html.cadre-page [data-panneau] [role='switch'][data-state='unchecked'] > span {
   background: var(--cadre-carte);
-}
-
-/* La page qu'on quitte au raccourci « précédent » : elle recule et s'efface
-   sous la nouvelle, qui monte en opacité dans la vue (`fondre`, views.js).
-   Même durée des deux côtés. */
-@keyframes recule {
-  from {
-    opacity: 1;
-    transform: scale(1);
-    filter: blur(0);
-  }
-  /* Opaque au début : la nouvelle page monte par-dessus. S'effacer tout de suite
-     laissait voir le cadre à travers les deux pages à mi-course. */
-  35% {
-    opacity: 1;
-  }
-  to {
-    opacity: 0;
-    transform: scale(0.92);
-    filter: blur(2px);
-  }
-}
-
-.recule {
-  border-radius: var(--cadre-rayon, 0);
-  animation: recule 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* L'aperçu au survol du panneau : l'image arrive en fondu, sans bond. */

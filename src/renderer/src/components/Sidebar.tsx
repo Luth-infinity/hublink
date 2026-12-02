@@ -348,6 +348,10 @@ function SidebarImpl({
   };
 
   /** Une ligne de service dans le panneau déployé. */
+  // Les lignes sont des fonctions appelées, pas des composants (`<ServiceRow />`) :
+  // déclarées ici, elles changeraient de type à chaque rendu, et React
+  // remonterait tout le panneau à chaque fois. Une bascule en fait plusieurs :
+  // logos rechargés et surlignage repeint, la sélection clignotait.
   const ServiceRow = ({
     service,
     index,
@@ -588,7 +592,7 @@ function SidebarImpl({
                     title={favori.title || hostOf(favori.url)}
                     className="grid size-9 shrink-0 place-items-center rounded-lg transition-colors hover:bg-shell-hover"
                   >
-                    <TabIcon tab={favori} className="size-[18px]" />
+                    {TabIcon({ tab: favori, className: 'size-[18px]' })}
                   </button>
                 ) : (
                   <div
@@ -601,7 +605,7 @@ function SidebarImpl({
                       title={favori.url}
                       className="flex min-w-0 flex-1 items-center gap-2 text-left"
                     >
-                      <TabIcon tab={favori} className="size-4" />
+                      {TabIcon({ tab: favori, className: 'size-4' })}
                       <span className="min-w-0 flex-1 truncate text-[13px]">
                         {favori.title || hostOf(favori.url)}
                       </span>
@@ -639,7 +643,7 @@ function SidebarImpl({
                   active ? 'bg-shell-active' : 'hover:bg-shell-hover'
                 )}
               >
-                <TabIcon tab={tab} className={cn('size-[18px]', asleep && 'opacity-60')} />
+                {TabIcon({ tab: tab, className: cn('size-[18px]', asleep && 'opacity-60') })}
               </button>
             ) : (
               <div
@@ -658,7 +662,7 @@ function SidebarImpl({
                   aria-current={active}
                   className="flex min-w-0 flex-1 items-center gap-2 text-left"
                 >
-                  <TabIcon tab={tab} className={cn('size-4', asleep && 'opacity-60')} />
+                  {TabIcon({ tab: tab, className: cn('size-4', asleep && 'opacity-60') })}
                   <span className="min-w-0 flex-1 truncate text-[13px]">{label(tab)}</span>
                   {asleep && <Moon className="size-3 shrink-0 text-shell-muted" aria-hidden />}
                 </button>
@@ -692,10 +696,10 @@ function SidebarImpl({
 
         <Separator className={cn('bg-shell-border', collapsed && 'mx-auto w-7')} />
         <footer className={cn('flex flex-col', collapsed ? 'items-center gap-1 py-2' : 'gap-0.5 p-2')}>
-          <DiscreetToggle />
-          <BrowserToggle />
+          {DiscreetToggle()}
+          {BrowserToggle()}
           {update && <UpdateBadge update={update} collapsed />}
-          <ExtensionsButton />
+          {ExtensionsButton()}
           <Button
             variant="ghost"
             size={collapsed ? 'icon-sm' : 'sm'}
@@ -796,12 +800,12 @@ function SidebarImpl({
                     />
                   </button>
                   {items.map((service) => (
-                    <RailService key={service.id} service={service} siblings={items} />
+                    <React.Fragment key={service.id}>{RailService({ service, siblings: items })}</React.Fragment>
                   ))}
                 </React.Fragment>
               ))
             : services.map((service) => (
-                <RailService key={service.id} service={service} siblings={services} />
+                <React.Fragment key={service.id}>{RailService({ service, siblings: services })}</React.Fragment>
               ))}
 
           <Button
@@ -818,10 +822,10 @@ function SidebarImpl({
 
         <Separator className="bg-shell-border" />
         <footer className="flex flex-col items-center gap-1 py-2">
-          <DiscreetToggle />
-          <BrowserToggle />
+          {DiscreetToggle()}
+          {BrowserToggle()}
           {update && <UpdateBadge update={update} collapsed={collapsed} />}
-          <ExtensionsButton />
+          {ExtensionsButton()}
           <Button
             variant="ghost"
             size="icon-sm"
@@ -963,12 +967,7 @@ function SidebarImpl({
                   >
                     <ul className="flex min-h-0 flex-col gap-0.5 overflow-hidden">
                       {items.map((service, index) => (
-                        <ServiceRow
-                          key={service.id}
-                          service={service}
-                          index={index}
-                          siblings={items}
-                        />
+                        <React.Fragment key={service.id}>{ServiceRow({ service, index, siblings: items })}</React.Fragment>
                       ))}
                     </ul>
                   </div>
@@ -978,7 +977,7 @@ function SidebarImpl({
           : (
               <ul className="flex flex-col gap-0.5">
                 {services.map((service, index) => (
-                  <ServiceRow key={service.id} service={service} index={index} siblings={services} />
+                  <React.Fragment key={service.id}>{ServiceRow({ service, index, siblings: services })}</React.Fragment>
                 ))}
               </ul>
             )}
@@ -1005,10 +1004,10 @@ function SidebarImpl({
 
       <Separator className="bg-shell-border" />
       <footer className="flex flex-col gap-0.5 p-2">
-        <DiscreetToggle />
-        <BrowserToggle />
+        {DiscreetToggle()}
+        {BrowserToggle()}
         {update && <UpdateBadge update={update} collapsed={false} />}
-        <ExtensionsButton />
+        {ExtensionsButton()}
         <Button
           variant="ghost"
           size="sm"

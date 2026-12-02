@@ -1,7 +1,7 @@
 import * as React from 'react';
 
-/** Même durée et même courbe que la transition de page (`FONDU_MS`, `recule`). */
-const DUREE = 380;
+/** Court : la page, elle, change sans attendre, la sélection ne doit pas traîner derrière. */
+const DUREE = 200;
 const COURBE = 'cubic-bezier(0.2, 0.7, 0.2, 1)';
 
 /** La ligne surlignée : le bouton d'un service, ou la rangée d'un onglet dont le bouton porte `aria-current`. */
