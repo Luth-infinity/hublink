@@ -19,7 +19,7 @@ const RAYON = 10;
 
 // La transition du raccourci « précédent » : l'ancienne page recule et s'efface
 // pendant que la nouvelle monte. Même durée que l'animation du shell (`recule`).
-const FONDU_MS = 260;
+const FONDU_MS = 380;
 
 // Domaines d'authentification qui exigent une vraie popup : on les ouvre dans
 // une fenêtre enfant partageant la session, sinon le SSO casse.
@@ -208,22 +208,55 @@ class ViewManager {
   }
 
   /**
-   * La page monte en opacité sur un fond de vue transparent : dessous, on voit
-   * l'image de l'ancienne page qui s'efface, ou à défaut la couleur du cadre,
+   * La page monte en opacité et se pose (léger zoom vers sa taille, un fondu
+   * seul passait inaperçu) sur un fond de vue transparent : dessous, on voit
+   * l'image de l'ancienne page qui recule, ou à défaut la couleur du cadre,
    * jamais du blanc. Lancé avant d'afficher la vue, sans l'attendre plus de 60 ms.
+   *
+   * Une page qui sort de l'état masqué cale au début : mesuré sur Discord, 117 puis
+   * 56 ms sans image. Partie tout de suite, l'animation sautait son premier tiers.
+   * La page reste donc invisible jusqu'à sa deuxième image peinte, et ce n'est
+   * qu'alors que les deux animations démarrent ensemble (`transitionPartie`).
    */
   async fondre(vue) {
     const wc = vue.webContents;
     if (wc.isDestroyed()) return;
     vue.setBackgroundColor('#00000000');
-    const lancer = wc
+    const partir = this.transitionPartie?.() ?? (() => {});
+    // Préparée et attendue avant d'afficher la vue : sans la retenue d'opacité,
+    // la page se montrerait pleine une image avant de commencer à monter.
+    const preparer = wc
       .executeJavaScript(
-        `matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ${FONDU_MS}, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' }); 0`
+        `window.__hublinkMonte = new Promise((fini) => {
+          if (matchMedia('(prefers-reduced-motion: reduce)').matches) return fini(0);
+          const html = document.documentElement;
+          const tenir = html.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1000 });
+          let parti = false;
+          const go = () => {
+            if (parti) return;
+            parti = true;
+            tenir.cancel();
+            const centre = '50% ' + (scrollY + innerHeight / 2) + 'px';
+            html.animate(
+              [
+                { opacity: 0, transform: 'scale(1.04)', transformOrigin: centre },
+                { opacity: 1, transform: 'none', transformOrigin: centre }
+              ],
+              { duration: ${FONDU_MS}, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }
+            );
+            fini(0);
+          };
+          requestAnimationFrame(() => requestAnimationFrame(go));
+          setTimeout(go, 300);
+        }); 0`
       )
       .catch(() => {});
-    await Promise.race([lancer, new Promise((r) => setTimeout(r, 60))]);
+    await Promise.race([preparer, new Promise((r) => setTimeout(r, 60))]);
+    wc.executeJavaScript('window.__hublinkMonte').then(partir, partir);
+    // Le shell lance quand même le recul si la page ne répond pas.
+    setTimeout(partir, 400);
     clearTimeout(this.minuteurFondu);
-    this.minuteurFondu = setTimeout(() => wc.isDestroyed() || vue.setBackgroundColor('#ffffff'), FONDU_MS + 80);
+    this.minuteurFondu = setTimeout(() => wc.isDestroyed() || vue.setBackgroundColor('#ffffff'), FONDU_MS + 500);
   }
 
   oublierApercu(id) {

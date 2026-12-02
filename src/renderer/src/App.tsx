@@ -12,6 +12,7 @@ import type {
   Update,
   WhatsNew
 } from '@/types';
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { accountTints, useSyncedTheme } from '@/lib/theme';
 import { drawOverlayBadge } from '@/lib/badge';
@@ -142,7 +143,9 @@ export default function App() {
   // Au raccourci « précédent », la page qu'on quitte reste ici, sous la vue,
   // et recule pendant que la nouvelle monte. Décodée avant de répondre : une
   // image qui se peint une frame trop tard laisserait voir le cadre vide.
-  const [depart, setDepart] = React.useState<{ no: number; image: string } | null>(null);
+  // Elle ne recule qu'au signal du principal (`parti`), quand la nouvelle page
+  // a peint : partie plus tôt, elle s'effaçait sur une page encore absente.
+  const [depart, setDepart] = React.useState<{ no: number; image: string; parti: boolean } | null>(null);
   React.useEffect(
     () =>
       api.cadre.onTransition(({ no, image }) => {
@@ -153,10 +156,16 @@ export default function App() {
           .decode()
           .catch(() => {})
           .then(() => {
-            setDepart({ no, image });
+            setDepart({ no, image, parti: false });
+            // Sans signal, elle part quand même : une image figée resterait sous la page.
+            setTimeout(() => setDepart((d) => (d?.no === no ? { ...d, parti: true } : d)), 600);
             requestAnimationFrame(() => requestAnimationFrame(() => api.cadre.transitionPrete(no)));
           });
       }),
+    []
+  );
+  React.useEffect(
+    () => api.cadre.onTransitionPartie((no) => setDepart((d) => (d?.no === no && !d.parti ? { ...d, parti: true } : d))),
     []
   );
 
@@ -692,7 +701,10 @@ export default function App() {
                   src={depart.image}
                   alt=""
                   aria-hidden
-                  className="recule pointer-events-none absolute inset-0 size-full object-cover object-top"
+                  className={cn(
+                    'pointer-events-none absolute inset-0 size-full rounded-[var(--cadre-rayon,0)] object-cover object-top',
+                    depart.parti && 'recule'
+                  )}
                   onAnimationEnd={() => setDepart((d) => (d?.no === depart.no ? null : d))}
                 />
               )}

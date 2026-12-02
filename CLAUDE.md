@@ -610,15 +610,24 @@ presque blanc sur Gmail.
   utilisateurs voulaient garder leur thème. Les cartes restent : la classe `cadre`
   porte la mise en page, `cadre-page` seulement les couleurs. Coupé, le principal
   ne capture plus rien, et `relancer()` renvoie la couleur dès qu'on rallume.
-- **Ctrl+Tab joue une transition** (260 ms, `poserDepart` puis `fondre` dans
+- **Ctrl+Tab joue une transition** (380 ms, `poserDepart` puis `fondre` dans
   `views.js`) : la bascule paraissait brutale, et un simple fondu de 180 ms (0.7.9)
   passait inaperçu. L'ancienne page est capturée avant d'être masquée, posée dans
   le shell sous la vue (`vue:transition`, classe `recule`) où elle recule et
-  s'efface ; la nouvelle monte en opacité sur un fond de vue transparent. Le
-  principal attend que le shell ait décodé et peint l'image (`vue:transition-prete`,
-  120 ms au plus) : mesuré, 38 ms entre la touche et la nouvelle page. Le
+  s'efface ; la nouvelle monte en opacité et se pose (échelle 1,04 → 1) sur un
+  fond de vue transparent. Le principal attend que le shell ait décodé et peint
+  l'image (`vue:transition-prete`, 120 ms au plus). **Les deux animations partent
+  ensemble, quand la nouvelle page a peint deux images** (`__hublinkMonte`, puis
+  `vue:transition-partie`) : une page qui sort de l'état masqué cale de 120 à
+  170 ms (mesuré sur Discord, Notion, Gmail), et partie plus tôt l'animation
+  sautait son premier tiers. Après le départ, une image toutes les 7 ms. Le
   raccourci date sa demande (`fonduDemande`), le `show` qui suit la consomme. Ni
   les clics du panneau, ni l'écran partagé, ni le plein écran ne l'ont.
+- **La sélection du panneau glisse** d'une ligne à l'autre (`useSelectionGlissee`,
+  `lib/glissiere.ts`, même durée), au clic comme au raccourci : un fond unique posé
+  sous les lignes dans la liste `[data-glissiere]` (`isolate`, `z-index: -1`).
+  L'ancienne ligne se retrouve par son `data-apercu` : les lignes sont des
+  composants déclarés dans le rendu, remontées à chaque fois.
 
 ## Les couleurs de compte sont libres, leur affichage non
 

@@ -336,6 +336,7 @@ declare global {
         regler(on: boolean): Promise<void>;
         onTransition(handler: (depart: { no: number; image: string }) => void): () => void;
         transitionPrete(no: number): void;
+        onTransitionPartie(handler: (no: number) => void): () => void;
       };
 
       nav: {

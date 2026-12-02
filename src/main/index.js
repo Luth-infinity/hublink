@@ -344,6 +344,12 @@ function createWindow() {
       ipcMain.on('vue:transition-prete', pret);
       send('vue:transition', { no, image });
     });
+  // La nouvelle page a peint : l'ancienne commence à reculer au même instant.
+  // Le numéro est pris à la préparation, un signal en retard ne lance pas la suivante.
+  views.transitionPartie = () => {
+    const no = transitionNo;
+    return () => send('vue:transition-partie', no);
+  };
 
   views.onEvent = (type, payload) => {
     // Badge et favicon changent très souvent : on envoie le seul delta, pas

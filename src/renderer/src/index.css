@@ -674,16 +674,23 @@ html.cadre-page [data-panneau] [role='switch'][data-state='unchecked'] > span {
   from {
     opacity: 1;
     transform: scale(1);
+    filter: blur(0);
+  }
+  /* Opaque au début : la nouvelle page monte par-dessus. S'effacer tout de suite
+     laissait voir le cadre à travers les deux pages à mi-course. */
+  35% {
+    opacity: 1;
   }
   to {
     opacity: 0;
-    transform: scale(0.96);
+    transform: scale(0.92);
+    filter: blur(2px);
   }
 }
 
 .recule {
   border-radius: var(--cadre-rayon, 0);
-  animation: recule 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: recule 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* L'aperçu au survol du panneau : l'image arrive en fondu, sans bond. */

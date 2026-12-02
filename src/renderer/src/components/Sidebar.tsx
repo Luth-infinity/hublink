@@ -3,6 +3,7 @@ import { ChevronRight, Compass, EyeOff, Moon, Plus, Puzzle, Settings, Star, X } 
 import type { Account, AccountView, Favorite, MenuItem, Service, Tab, Update } from '@/types';
 import { cn, hostOf } from '@/lib/utils';
 import { useFlip } from '@/lib/flip';
+import { useSelectionGlissee } from '@/lib/glissiere';
 import { useOptimiste } from '@/lib/optimiste';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -244,6 +245,12 @@ function SidebarImpl({
   // doit faire glisser les lignes plutôt que les téléporter.
   const ordre = `${accounts.map((a) => a.id).join(',')}|${services.map((x) => x.id).join(',')}`;
   const flip = useFlip(ordre);
+  // La sélection glisse d'une ligne à l'autre, au clic comme au raccourci
+  // « précédent ». Changer de mode, de largeur ou de filtre remonte d'autres lignes.
+  useSelectionGlissee(
+    (browserMode ? activeTabId : activeServiceId) ?? '',
+    `${browserMode}|${collapsed}|${activeAccountIds.join(',')}`
+  );
 
   // Dès que plusieurs comptes sont affichés, les services sont regroupés par
   // compte : l'en-tête dit à qui ils appartiennent, ce qui rend inutile de le
@@ -555,8 +562,9 @@ function SidebarImpl({
         )}
 
         <div
+          data-glissiere
           className={cn(
-            'flex flex-1 animate-in flex-col overflow-y-auto fade-in duration-200 ease-out motion-reduce:animate-none',
+            'relative isolate flex flex-1 animate-in flex-col overflow-y-auto fade-in duration-200 ease-out motion-reduce:animate-none',
             collapsed ? 'items-center gap-1 py-2' : 'gap-0.5 p-2'
           )}
         >
@@ -762,7 +770,7 @@ function SidebarImpl({
         />
         <Separator className="mx-auto w-7 bg-shell-border" />
 
-        <div className="flex flex-1 flex-col items-center gap-1 overflow-y-auto py-2">
+        <div data-glissiere className="relative isolate flex flex-1 flex-col items-center gap-1 overflow-y-auto py-2">
           {/* En vue « Tous », le logo du compte coiffe ses services sans les
               remplacer : on garde l'accès direct à chaque webapp, et le logo
               reste cliquable pour entrer dans le compte. */}
@@ -853,7 +861,8 @@ function SidebarImpl({
           se substituer d'un coup. */}
       <div
         key={activeAccountIds.join(',') || 'tous'}
-        className="flex-1 animate-in fade-in overflow-y-auto p-2 duration-200 ease-out motion-reduce:animate-none"
+        data-glissiere
+        className="relative isolate flex-1 animate-in fade-in overflow-y-auto p-2 duration-200 ease-out motion-reduce:animate-none"
       >
         {groups
           ? groups.map(({ account, items }, rang) => {
