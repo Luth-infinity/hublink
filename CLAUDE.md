@@ -12,8 +12,8 @@ Les commentaires expliquent *pourquoi*, pas *quoi*.
 
 | | Version |
 |---|---|
-| Windows | **0.7.9** |
-| macOS | **0.7.9** |
+| Windows | **0.8.0** |
+| macOS | **0.8.0** |
 
 Les deux plateformes sont à parité, et **le restent sans rien faire** depuis la 0.5.2 :
 publier une release déclenche la construction des `.dmg` sur un runner macOS de GitHub
@@ -74,7 +74,10 @@ Course à surveiller entre les étapes 5 et 6 : `releases.ts` écarte les brouil
 Si le déploiement déclenché par le push interroge l'API avant la publication, le
 changelog sort sans la nouvelle version et n'y revient qu'à la revalidation, une
 heure plus tard. Publier au plus vite après le push, et vérifier le changelog en
-ligne plutôt que de le supposer.
+ligne plutôt que de le supposer. En 0.8.0, la section « Versions » avait disparu
+entière (l'API en erreur rend une liste vide) : `vercel redeploy <url de prod>
+--scope zawatsukas-projects` la rétablit sans attendre l'heure. Le site est le
+projet Vercel **hublink** ; `site/.vercel` pointe vers un autre projet, « site ».
 
 La seule CI est `.github/workflows/macos.yml`, décrit plus haut. Rien ne construit
 Windows ni ne joue de tests : le reste passe par la machine de développement.
