@@ -334,6 +334,8 @@ declare global {
       cadre: {
         onCouleur(handler: (couleur: string) => void): () => void;
         regler(on: boolean): Promise<void>;
+        onTransition(handler: (depart: { no: number; image: string }) => void): () => void;
+        transitionPrete(no: number): void;
       };
 
       nav: {

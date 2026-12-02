@@ -327,6 +327,24 @@ function createWindow() {
   if (state.window.maximized) win.maximize();
   views.attach(win);
   views.startSleepWatcher();
+  // La transition du raccourci « précédent » : le shell peint l'image de la
+  // page qu'on quitte, puis le dit. La nouvelle vue ne paraît qu'après, sinon
+  // elle monterait sur un trou.
+  let transitionNo = 0;
+  views.transition = (image) =>
+    new Promise((resolve) => {
+      const no = ++transitionNo;
+      const fin = () => {
+        clearTimeout(minuteur);
+        ipcMain.removeListener('vue:transition-prete', pret);
+        resolve();
+      };
+      const pret = (_e, recu) => recu === no && fin();
+      const minuteur = setTimeout(fin, 120);
+      ipcMain.on('vue:transition-prete', pret);
+      send('vue:transition', { no, image });
+    });
+
   views.onEvent = (type, payload) => {
     // Badge et favicon changent très souvent : on envoie le seul delta, pas
     // l'état complet (qui embarque les logos en base64 de tous les clients).

@@ -667,6 +667,25 @@ html.cadre-page [data-panneau] [role='switch'][data-state='unchecked'] > span {
   background: var(--cadre-carte);
 }
 
+/* La page qu'on quitte au raccourci « précédent » : elle recule et s'efface
+   sous la nouvelle, qui monte en opacité dans la vue (`fondre`, views.js).
+   Même durée des deux côtés. */
+@keyframes recule {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.recule {
+  border-radius: var(--cadre-rayon, 0);
+  animation: recule 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
 /* L'aperçu au survol du panneau : l'image arrive en fondu, sans bond. */
 @keyframes apparait {
   from {

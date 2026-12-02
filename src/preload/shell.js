@@ -81,7 +81,10 @@ contextBridge.exposeInMainWorld('hublink', {
   },
   cadre: {
     onCouleur: (handler) => on('cadre:couleur', handler),
-    regler: (on) => invoke('app:set-cadre-couleur', on)
+    regler: (on) => invoke('app:set-cadre-couleur', on),
+    // La page qu'on quitte au raccourci « précédent », à faire reculer.
+    onTransition: (handler) => on('vue:transition', handler),
+    transitionPrete: (no) => ipcRenderer.send('vue:transition-prete', no)
   },
 
   nav: {

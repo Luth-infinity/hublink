@@ -17,8 +17,9 @@ const { creerCadre } = require('./cadre');
 // paraisse posée, comme une carte. Pas en plein écran ni dans la fenêtre vidéo.
 const RAYON = 10;
 
-// Le fondu de la page au raccourci « précédent » : à peine perceptible, il ôte le saut.
-const FONDU_MS = 180;
+// La transition du raccourci « précédent » : l'ancienne page recule et s'efface
+// pendant que la nouvelle monte. Même durée que l'animation du shell (`recule`).
+const FONDU_MS = 260;
 
 // Domaines d'authentification qui exigent une vraie popup : on les ouvre dans
 // une fenêtre enfant partageant la session, sinon le SSO casse.
@@ -177,9 +178,9 @@ class ViewManager {
   }
 
   /**
-   * Le raccourci « précédent » fait apparaître la page en fondu : passer d'un
-   * service à l'autre en un éclair paraissait brutal. La bascule passe par le
-   * shell, d'où cette demande datée, consommée par le `show` qui suit.
+   * Le raccourci « précédent » joue une transition : passer d'un service à
+   * l'autre en un éclair paraissait brutal. La bascule passe par le shell,
+   * d'où cette demande datée, consommée par le `show` qui suit.
    */
   fonduAttendu() {
     const attendu = Date.now() - this.fonduDemande < 1000;
@@ -188,9 +189,28 @@ class ViewManager {
   }
 
   /**
-   * La page monte en opacité sur un fond de vue transparent : on voit donc
-   * arriver la page depuis la couleur du cadre, pas depuis du blanc. Lancé
-   * avant d'afficher la vue, sans l'attendre plus de 60 ms.
+   * Pose l'image de la page qu'on quitte dans le shell, sous la vue, avant de
+   * la masquer : c'est elle qui recule pendant que la nouvelle page monte. Une
+   * vue native ne s'anime pas, son image si. Rien ne part si la capture ou le
+   * shell traînent : mieux vaut un fondu simple qu'une bascule retardée.
+   */
+  async poserDepart(vue) {
+    if (!this.transition || !vue || vue.webContents.isDestroyed()) return;
+    try {
+      const prise = await Promise.race([vue.webContents.capturePage(), new Promise((r) => setTimeout(r, 120))]);
+      if (!prise || prise.isEmpty()) return;
+      const { width } = vue.getBounds();
+      const image = `data:image/jpeg;base64,${prise.resize({ width, quality: 'good' }).toJPEG(80).toString('base64')}`;
+      await this.transition(image);
+    } catch {
+      // Page en cours de destruction : la nouvelle arrive en fondu seule.
+    }
+  }
+
+  /**
+   * La page monte en opacité sur un fond de vue transparent : dessous, on voit
+   * l'image de l'ancienne page qui s'efface, ou à défaut la couleur du cadre,
+   * jamais du blanc. Lancé avant d'afficher la vue, sans l'attendre plus de 60 ms.
    */
   async fondre(vue) {
     const wc = vue.webContents;
@@ -198,7 +218,7 @@ class ViewManager {
     vue.setBackgroundColor('#00000000');
     const lancer = wc
       .executeJavaScript(
-        `matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ${FONDU_MS}, easing: 'ease-out' }); 0`
+        `matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ${FONDU_MS}, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' }); 0`
       )
       .catch(() => {});
     await Promise.race([lancer, new Promise((r) => setTimeout(r, 60))]);
@@ -835,6 +855,11 @@ class ViewManager {
     // avec le shell dedans.
     if (this.current !== view) this.quitterPleinEcran(this.pleinEcran);
 
+    const transition = this.fonduAttendu() && !this.pleinEcran && !this.split && Boolean(view);
+    if (transition && this.current && this.current !== view) {
+      await this.poserDepart(this.current);
+      if (demande !== this.demande) return;
+    }
     if (this.current && this.current !== view) {
       this.retenirApercu(this.currentId, this.current);
       this.current.setVisible(false);
@@ -844,7 +869,7 @@ class ViewManager {
     this.currentId = view ? tabId : null;
     if (!view) return;
 
-    if (this.fonduAttendu() && !this.pleinEcran) {
+    if (transition) {
       await this.fondre(view);
       if (demande !== this.demande) return;
     }
@@ -1039,6 +1064,11 @@ class ViewManager {
     // avec le shell dedans.
     if (this.current !== view) this.quitterPleinEcran(this.pleinEcran);
 
+    const transition = this.fonduAttendu() && !this.pleinEcran && !this.split && Boolean(view);
+    if (transition && this.current && this.current !== view) {
+      await this.poserDepart(this.current);
+      if (demande !== this.demande) return;
+    }
     if (this.current && this.current !== view) {
       this.retenirApercu(this.currentId, this.current);
       this.current.setVisible(false);
@@ -1048,7 +1078,7 @@ class ViewManager {
     this.currentId = view ? serviceId : null;
     if (!view) return;
 
-    if (this.fonduAttendu() && !this.pleinEcran) {
+    if (transition) {
       await this.fondre(view);
       if (demande !== this.demande) return;
     }

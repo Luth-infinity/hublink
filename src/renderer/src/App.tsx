@@ -139,6 +139,27 @@ export default function App() {
     setSombreCadre(null);
   }, [couleurPage]);
 
+  // Au raccourci « précédent », la page qu'on quitte reste ici, sous la vue,
+  // et recule pendant que la nouvelle monte. Décodée avant de répondre : une
+  // image qui se peint une frame trop tard laisserait voir le cadre vide.
+  const [depart, setDepart] = React.useState<{ no: number; image: string } | null>(null);
+  React.useEffect(
+    () =>
+      api.cadre.onTransition(({ no, image }) => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return api.cadre.transitionPrete(no);
+        const img = new Image();
+        img.src = image;
+        img
+          .decode()
+          .catch(() => {})
+          .then(() => {
+            setDepart({ no, image });
+            requestAnimationFrame(() => requestAnimationFrame(() => api.cadre.transitionPrete(no)));
+          });
+      }),
+    []
+  );
+
   const service = state?.services.find((s) => s.id === state.activeServiceId) ?? null;
   const account = state?.accounts.find((a) => a.id === service?.accountId) ?? null;
 
@@ -663,6 +684,16 @@ export default function App() {
                   accounts={state.accounts}
                   isDark={isDark}
                   images={fonds}
+                />
+              )}
+              {depart && (
+                <img
+                  key={depart.no}
+                  src={depart.image}
+                  alt=""
+                  aria-hidden
+                  className="recule pointer-events-none absolute inset-0 size-full object-cover object-top"
+                  onAnimationEnd={() => setDepart((d) => (d?.no === depart.no ? null : d))}
                 />
               )}
               {fond && !partage && (

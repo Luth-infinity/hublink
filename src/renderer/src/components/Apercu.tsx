@@ -54,19 +54,20 @@ export function Apercu({
     <div
       aria-hidden
       className={cn(
-        'apparait pointer-events-none fixed flex flex-col overflow-hidden rounded-lg border border-shell-border bg-shell-raised shadow-xl',
-        'transition-[top,opacity,transform] duration-150 ease-out motion-reduce:transition-none',
-        visible ? 'opacity-100' : '-translate-x-1 opacity-0'
+        'apparait pointer-events-none fixed flex flex-col overflow-hidden rounded-lg border border-shell-border bg-shell-raised shadow-lg',
+        // Un simple fondu : la carte qui glissait d'une ligne à l'autre et se
+        // décalait en partant faisait trop de mouvement pour un survol.
+        'transition-opacity duration-100 ease-out motion-reduce:transition-none',
+        visible ? 'opacity-100' : 'opacity-0'
       )}
       style={{ left: ancre.x + ancre.width + MARGE, top, width: LARGEUR, height: hauteur }}
     >
       <div className="relative min-h-0 flex-1 overflow-hidden bg-shell">
         {dernier.image ? (
           <img
-            key={dernier.id}
             src={dernier.image}
             alt=""
-            className="apparait size-full object-cover object-top"
+            className="size-full object-cover object-top"
             draggable={false}
           />
         ) : (

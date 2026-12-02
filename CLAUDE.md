@@ -210,6 +210,8 @@ part donc dans `show()` et `showTab()` juste avant de masquer la vue
 le calque (`Apercu.tsx`), pas dans la fenêtre principale. Rien pour le service
 affiché ni pour l'autre côté d'un écran partagé, et rien des autres clients en mode
 discrétion : ils fuiteraient pendant un partage d'écran.
+La carte n'a qu'un fondu de 100 ms : elle glissait d'une ligne à l'autre et se
+décalait en partant, « un peu trop animée » (0.8.0).
 
 ## Le filtre de comptes est une sélection
 
@@ -608,11 +610,15 @@ presque blanc sur Gmail.
   utilisateurs voulaient garder leur thème. Les cartes restent : la classe `cadre`
   porte la mise en page, `cadre-page` seulement les couleurs. Coupé, le principal
   ne capture plus rien, et `relancer()` renvoie la couleur dès qu'on rallume.
-- **Ctrl+Tab fait apparaître la page en fondu** (180 ms, `fondre` dans `views.js`) :
-  la bascule paraissait brutale. Le raccourci date sa demande (`fonduDemande`), le
-  `show` qui suit l'exécute : opacité de `html` animée dans la page, fond de la vue
-  transparent le temps du fondu, pour monter depuis la couleur du cadre et non du
-  blanc. Les clics du panneau ne fondent pas.
+- **Ctrl+Tab joue une transition** (260 ms, `poserDepart` puis `fondre` dans
+  `views.js`) : la bascule paraissait brutale, et un simple fondu de 180 ms (0.7.9)
+  passait inaperçu. L'ancienne page est capturée avant d'être masquée, posée dans
+  le shell sous la vue (`vue:transition`, classe `recule`) où elle recule et
+  s'efface ; la nouvelle monte en opacité sur un fond de vue transparent. Le
+  principal attend que le shell ait décodé et peint l'image (`vue:transition-prete`,
+  120 ms au plus) : mesuré, 38 ms entre la touche et la nouvelle page. Le
+  raccourci date sa demande (`fonduDemande`), le `show` qui suit la consomme. Ni
+  les clics du panneau, ni l'écran partagé, ni le plein écran ne l'ont.
 
 ## Les couleurs de compte sont libres, leur affichage non
 
