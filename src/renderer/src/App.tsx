@@ -26,7 +26,7 @@ import { EcranPartage } from '@/components/EcranPartage';
 import { WhatsNewDialog } from '@/components/WhatsNewDialog';
 import { Recherche } from '@/components/Recherche';
 import { getLanguage, setLanguage, t } from '@/lib/i18n';
-import { couleursCadre } from '@/lib/cadre';
+import { cadreSombre, couleursCadre } from '@/lib/cadre';
 
 const api = window.hublink;
 const isMac = api.platform === 'darwin';
@@ -82,7 +82,15 @@ export default function App() {
 
   const contentRef = React.useRef<HTMLDivElement>(null);
 
-  const isDark = useSyncedTheme();
+  const themeSysteme = useSyncedTheme();
+  // Le cadre suit la couleur de la page affichée, et le thème du shell suit le
+  // cadre : un interrupteur clair sur un Slack aubergine ne se voyait plus.
+  const [sombreCadre, setSombreCadre] = React.useState<boolean | null>(null);
+  const isDark = sombreCadre ?? themeSysteme;
+  React.useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDark);
+    // `themeSysteme` aussi : son hook repose sa propre classe quand le système change.
+  }, [isDark, themeSysteme]);
 
   // La teinte du compte filtré habille le shell. Elle doit être posée sur
   // <html> : `--shell` est calculée sur `:root`, donc une variable définie sur
@@ -108,13 +116,14 @@ export default function App() {
     }
   }, [filteredColor, isDark]);
 
-  // Le cadre suit la couleur de la page affichée (relevée par le principal).
+  // La couleur de la page affichée, relevée par le principal.
   React.useEffect(
     () =>
       api.cadre.onCouleur((couleur) => {
         const root = document.documentElement;
         for (const [nom, valeur] of Object.entries(couleursCadre(couleur))) root.style.setProperty(nom, valeur);
         root.classList.add('cadre-page');
+        setSombreCadre(cadreSombre(couleur));
       }),
     []
   );

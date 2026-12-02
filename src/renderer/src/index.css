@@ -605,7 +605,7 @@ html.partage #root {
 
 html.cadre-page {
   /* À 8 px, le panneau paraissait collé à la page et à la barre. */
-  --cadre-marge: 16px;
+  --cadre-marge: 14px;
   --cadre-rayon: 12px;
   --shell: var(--cadre-fond);
   --shell-raised: var(--cadre-carte);
@@ -646,4 +646,14 @@ html.cadre-page [data-page] {
   box-shadow:
     0 0 0 1px var(--cadre-ligne),
     0 6px 24px oklch(0 0 0 / 8%);
+}
+
+/* Un interrupteur éteint doit se voir sur n'importe quel cadre (3:1, WCAG
+   1.4.11) : le rail se fonce vers la couleur du texte, la pastille prend
+   celle de la carte. Le rail par défaut (`--input`) tombait à 1,2:1. */
+html.cadre-page [data-panneau] [role='switch'][data-state='unchecked'] {
+  background: color-mix(in oklab, var(--cadre-texte) 52%, var(--cadre-carte));
+}
+html.cadre-page [data-panneau] [role='switch'][data-state='unchecked'] > span {
+  background: var(--cadre-carte);
 }

@@ -20,8 +20,11 @@ function melange(a: string, b: string, part: number): string {
   return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * part).toString(16).padStart(2, '0')).join('');
 }
 
+/** Un cadre sombre appelle le thème sombre du shell, sinon ses contrôles y perdent leur contraste. */
+export const cadreSombre = (fond: string) => luminance(fond) <= 0.4;
+
 export function couleursCadre(fond: string): Record<string, string> {
-  const clair = luminance(fond) > 0.4;
+  const clair = !cadreSombre(fond);
   // La carte du panneau se détache à peine du cadre : un cran plus clair.
   const carte = clair ? melange(fond, '#ffffff', 0.7) : melange(fond, '#ffffff', 0.08);
   const encre = clair ? '36 38 45' : '242 242 244';
