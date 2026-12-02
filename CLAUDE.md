@@ -8,12 +8,12 @@ Le code et les commits sont **en français**, au présent, décrivant le comport
 plutôt que la modification (« Corrige l'import manquant qui cassait le démarrage »).
 Les commentaires expliquent *pourquoi*, pas *quoi*.
 
-## État au 1er décembre 2026
+## État au 2 décembre 2026
 
 | | Version |
 |---|---|
-| Windows | **0.7.7** |
-| macOS | **0.7.7** |
+| Windows | **0.7.8** |
+| macOS | **0.7.8** |
 
 Les deux plateformes sont à parité, et **le restent sans rien faire** depuis la 0.5.2 :
 publier une release déclenche la construction des `.dmg` sur un runner macOS de GitHub
@@ -580,6 +580,30 @@ piste « System audio ».
   `getDisplayMedia` a annoncé une fois la taille de l'écran (2560 × 1080) pour une
   fenêtre. Lu après une seconde de lecture, il donne la bonne taille. Juger sur une
   image capturée, jamais sur les réglages lus à chaud.
+
+## Le cadre prend la couleur de la page
+
+Depuis la 0.7.8, le panneau et la page sont deux cartes posées sur un cadre (14 px
+de marge partout) qui prend la couleur de la page affichée : aubergine sur Slack,
+presque blanc sur Gmail.
+
+- **La couleur se lit à l'écran, pas dans le CSS** (`src/main/cadre.js`) : couleur
+  dominante d'une bande de 3 points en haut de la vue (`capturePage`). Le fond de
+  `body` est souvent blanc sous une appli qui peint le sien ailleurs, et
+  `theme-color` manque ou retarde sur le thème choisi dans l'appli. Relevé après
+  chaque chargement et toutes les 2,5 s, retenu par vue : revenir sur un service
+  renvoie sa couleur aussitôt.
+- **Le fondu passe par des propriétés enregistrées** (`@property --cadre-*` dans
+  `index.css`) : une variable CSS ordinaire ne s'interpole pas. Le shell
+  surcharge ses jetons `--shell-*` sous `html.cadre-page`.
+- **Le thème du shell suit le cadre** (`cadreSombre`, `App.tsx`), pas le système :
+  sur un cadre sombre, l'interrupteur et le bouton de mise à jour gardaient leurs
+  couleurs claires (1,1:1). L'interrupteur éteint est foncé exprès (3,6 à 4,5:1).
+- La vue a des coins arrondis (`setBorderRadius`), retirés en plein écran et dans
+  la fenêtre vidéo. L'ombre et le contour de la page sont dessinés par le shell,
+  autour de la zone `[data-page]` : la vue native passe par-dessus, pas autour.
+- Seules les couleurs fondent : la page change d'un coup, une vue native ne se
+  fond pas.
 
 ## Les couleurs de compte sont libres, leur affichage non
 
