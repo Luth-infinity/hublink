@@ -128,6 +128,10 @@ export type AppState = {
   skipSponsors: boolean;
   /** Prolonge les couleurs de la vidéo derrière les pages YouTube. */
   ambiance: boolean;
+  /** Raccourci qui ramène au service ou à l'onglet affiché juste avant. */
+  raccourciPrecedent: { actif: boolean; touches: string };
+  /** Aperçu de la page au survol d'un service ou d'un onglet du panneau. */
+  apercus: boolean;
   /** Dossier des vidéos YouTube téléchargées ; vide, les Téléchargements du système. */
   dossierVideos: string | null;
   favorites: Favorite[];
@@ -162,6 +166,18 @@ export type LoadedExtension = {
 };
 
 export type Shortcut = { type: string; index?: number };
+
+/** L'aperçu d'une page, dessiné par le calque au survol du panneau. */
+export type Apercu = {
+  id: string;
+  nom: string;
+  hote: string;
+  couleur: string | null;
+  /** Dernière image de la page ; absente si on ne l'a jamais quittée. */
+  image: string | null;
+  enVeille: boolean;
+  ancre: { x: number; y: number; width: number; height: number };
+};
 
 /** Version publiée plus récente que celle installée. */
 export type Update = { version: string; url: string; page: string; notes: string };
@@ -457,6 +473,17 @@ declare global {
         onEtape(handler: (etape: TrameEtape) => void): () => void;
       };
       setAmbiance(on: boolean): Promise<void>;
+      raccourciPrecedent: {
+        /** Faux si le raccourci est refusé (aucun modificateur). */
+        regler(reglage: { actif: boolean; touches: string }): Promise<boolean>;
+        pause(on: boolean): void;
+      };
+      apercu: {
+        regler(on: boolean): Promise<void>;
+        montrer(id: string, ancre: { x: number; y: number; width: number; height: number }): void;
+        cacher(): void;
+        onEtat(handler: (apercu: Apercu | null) => void): () => void;
+      };
       exportConfig(): Promise<string | null>;
       importConfig(): Promise<boolean>;
       /** 0 = jamais mettre en veille. */

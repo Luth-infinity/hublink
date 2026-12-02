@@ -66,7 +66,82 @@ type Props = {
   favorites: Favorite[];
   onOpenFavorite: (id: string) => void;
   onRemoveFavorite: (id: string) => void;
+  /** Aperçu de la page au survol d'un service ou d'un onglet. */
+  apercus: boolean;
 };
+
+type Survol = {
+  onMouseOver: (e: React.MouseEvent) => void;
+  onMouseLeave: () => void;
+  onMouseDownCapture: () => void;
+  onDragStartCapture: () => void;
+  onScrollCapture: () => void;
+};
+
+/**
+ * L'aperçu au survol, posé sur la racine du panneau : chaque ligne porte
+ * `data-apercu`, on n'écoute qu'à un seul endroit.
+ *
+ * L'aperçu est dessiné par le calque : la page est une vue native, elle se
+ * peindrait au-dessus de tout ce que le shell dessinerait à côté du panneau.
+ * Il faut une pause avant le premier ; une fois ouvert, il suit le pointeur de
+ * ligne en ligne presque sans attendre, comme une bulle d'aide qu'on promène.
+ */
+function useApercu(actif: boolean): Survol {
+  const minuteur = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const montre = React.useRef<string | null>(null);
+  const vise = React.useRef<string | null>(null);
+  const fermeA = React.useRef(0);
+
+  const cacher = React.useCallback(() => {
+    clearTimeout(minuteur.current);
+    vise.current = null;
+    if (!montre.current) return;
+    montre.current = null;
+    fermeA.current = Date.now();
+    window.hublink.apercu.cacher();
+  }, []);
+
+  React.useEffect(() => {
+    if (!actif) cacher();
+  }, [actif, cacher]);
+  // Changer de fenêtre au clavier ne fait sortir le pointeur de nulle part.
+  React.useEffect(() => {
+    window.addEventListener('blur', cacher);
+    return () => window.removeEventListener('blur', cacher);
+  }, [cacher]);
+
+  const onMouseOver = React.useCallback(
+    (e: React.MouseEvent) => {
+      if (!actif) return;
+      const ligne = (e.target as HTMLElement).closest<HTMLElement>('[data-apercu]');
+      const id = ligne?.dataset.apercu ?? null;
+      if (id && id === (vise.current ?? montre.current)) return;
+      clearTimeout(minuteur.current);
+      if (!id || !ligne) return cacher();
+      vise.current = id;
+      const enBalayage = montre.current || Date.now() - fermeA.current < 300;
+      minuteur.current = setTimeout(
+        () => {
+          vise.current = null;
+          montre.current = id;
+          const r = ligne.getBoundingClientRect();
+          window.hublink.apercu.montrer(id, { x: r.left, y: r.top, width: r.width, height: r.height });
+        },
+        enBalayage ? 60 : 450
+      );
+    },
+    [actif, cacher]
+  );
+
+  return {
+    onMouseOver,
+    onMouseLeave: cacher,
+    onMouseDownCapture: cacher,
+    onDragStartCapture: cacher,
+    onScrollCapture: cacher
+  };
+}
 
 function Badge({ count, className }: { count: number; className?: string }) {
   if (count <= 0) return null;
@@ -126,8 +201,10 @@ function SidebarImpl({
   onReorderAccounts,
   favorites,
   onOpenFavorite,
-  onRemoveFavorite
+  onRemoveFavorite,
+  apercus
 }: Props) {
+  const survol = useApercu(apercus);
   const accountById = React.useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
   const [discret, changerDiscret] = useOptimiste(discreet, onToggleDiscreet);
   // Un seul compte affiché : la liste est plate. Tous, ou plusieurs : elle est
@@ -319,7 +396,8 @@ function SidebarImpl({
             e.preventDefault();
             serviceMenu(service, index, siblings.length, siblings);
           }}
-          title={titleOf(service, asleep)}
+          title={apercus ? undefined : titleOf(service, asleep)}
+          data-apercu={service.id}
           aria-current={active}
           className={cn(
             'group/ligne flex w-full cursor-grab items-center gap-2.5 rounded-md py-1.5 pr-2 pl-2 text-left transition-[background-color,color] duration-150 active:cursor-grabbing',
@@ -456,6 +534,7 @@ function SidebarImpl({
 
     return (
       <aside data-panneau
+        {...survol}
         className={cn(
           'flex shrink-0 flex-col border-r border-shell-border bg-shell',
           collapsed ? 'w-14' : 'w-[248px]'
@@ -544,7 +623,8 @@ function SidebarImpl({
                 type="button"
                 onClick={() => onSelectTab(tab.id)}
                 onAuxClick={(e) => e.button === 1 && onCloseTab(tab.id)}
-                title={asleep ? t('{nom} — en veille', { nom: label(tab) }) : label(tab)}
+                title={apercus ? undefined : asleep ? t('{nom} — en veille', { nom: label(tab) }) : label(tab)}
+                data-apercu={tab.id}
                 aria-current={active}
                 className={cn(
                   'grid size-9 shrink-0 place-items-center rounded-lg transition-colors',
@@ -556,6 +636,7 @@ function SidebarImpl({
             ) : (
               <div
                 key={tab.id}
+                data-apercu={tab.id}
                 className={cn(
                   'group flex items-center gap-2 rounded-md px-2 py-1.5 transition-colors',
                   active ? 'bg-shell-active' : 'hover:bg-shell-hover'
@@ -565,7 +646,7 @@ function SidebarImpl({
                   type="button"
                   onClick={() => onSelectTab(tab.id)}
                   onAuxClick={(e) => e.button === 1 && onCloseTab(tab.id)}
-                  title={label(tab)}
+                  title={apercus ? undefined : label(tab)}
                   aria-current={active}
                   className="flex min-w-0 flex-1 items-center gap-2 text-left"
                 >
@@ -642,7 +723,8 @@ function SidebarImpl({
             e.preventDefault();
             serviceMenu(service, siblings.indexOf(service), siblings.length, siblings);
           }}
-          title={titleOf(service, asleep)}
+          title={apercus ? undefined : titleOf(service, asleep)}
+          data-apercu={service.id}
           aria-label={service.name}
           aria-current={active}
           className={cn(
@@ -667,7 +749,7 @@ function SidebarImpl({
     };
 
     return (
-      <aside data-panneau className="flex w-14 shrink-0 flex-col border-r border-shell-border bg-shell">
+      <aside data-panneau {...survol} className="flex w-14 shrink-0 flex-col border-r border-shell-border bg-shell">
         <AccountSwitch
           accounts={accounts}
           activeAccountIds={activeAccountIds}
@@ -750,7 +832,7 @@ function SidebarImpl({
   // --- panneau complet ------------------------------------------------------
 
   return (
-    <aside data-panneau className="flex w-[248px] shrink-0 flex-col border-r border-shell-border bg-shell">
+    <aside data-panneau {...survol} className="flex w-[248px] shrink-0 flex-col border-r border-shell-border bg-shell">
       {accounts.length > 0 && (
         <div className="p-2 pb-0">
           <AccountSwitch

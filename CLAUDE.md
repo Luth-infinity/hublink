@@ -8,12 +8,12 @@ Le code et les commits sont **en français**, au présent, décrivant le comport
 plutôt que la modification (« Corrige l'import manquant qui cassait le démarrage »).
 Les commentaires expliquent *pourquoi*, pas *quoi*.
 
-## État au 18 novembre 2026
+## État au 1er décembre 2026
 
 | | Version |
 |---|---|
-| Windows | **0.7.6** |
-| macOS | **0.7.6** |
+| Windows | **0.7.7** |
+| macOS | **0.7.7** |
 
 Les deux plateformes sont à parité, et **le restent sans rien faire** depuis la 0.5.2 :
 publier une release déclenche la construction des `.dmg` sur un runner macOS de GitHub
@@ -187,6 +187,29 @@ Deux services côte à côte : « Ouvrir à côté » dans le menu d'un service,
 - L'autre côté ne dort jamais (balayage de veille) et s'efface pendant un plein
   écran vidéo. Partir en mode vidéo ferme le côté actif : l'autre reprend la place.
 - Le partage n'est pas retenu au redémarrage.
+
+## Le précédent et les aperçus au survol
+
+Deux réglages des Paramètres, sous le thème, actifs par défaut (0.7.7).
+
+**Le raccourci « précédent »** (`raccourciPrecedent`, Ctrl+Tab par défaut) ramène au
+service ou à l'onglet affiché juste avant, chaque mode suivant le sien (`App.tsx`).
+Il est capté dans le principal (`src/main/raccourcis.js`, `before-input-event` sur
+tous les contenus web) : Notion ou Docs avalent les touches avant le preload.
+**Les touches sont nommées à deux endroits** : `nomDesTouches` du principal et celui
+de `src/renderer/src/lib/raccourci.ts`, qui enregistre le raccourci. Les deux doivent
+rester identiques, sinon un raccourci choisi n'est jamais reconnu. L'écoute est mise
+en pause pendant l'enregistrement (`raccourci:pause`), et les raccourcis déjà pris
+par l'app sont refusés. Pour tester : `webContents.sendInputEvent`, pas
+`Input.dispatchKeyEvent` de CDP, qui ne passe pas par `before-input-event`.
+
+**L'aperçu montre la page telle qu'on l'a quittée.** Une vue masquée ne se capture
+plus : `capturePage` ne répond jamais, même avec `stayHidden` (mesuré). La capture
+part donc dans `show()` et `showTab()` juste avant de masquer la vue
+(`retenirApercu`, environ 13 ms, JPEG de 480 points, 40 au plus). La carte vit dans
+le calque (`Apercu.tsx`), pas dans la fenêtre principale. Rien pour le service
+affiché ni pour l'autre côté d'un écran partagé, et rien des autres clients en mode
+discrétion : ils fuiteraient pendant un partage d'écran.
 
 ## Le filtre de comptes est une sélection
 

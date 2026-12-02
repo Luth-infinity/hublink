@@ -482,6 +482,37 @@ export default function App() {
     [state?.browserMode, state?.tabs, services, selectService, selectTab]
   );
 
+  // Ce qu'on affichait juste avant, un pour chaque mode : le raccourci ramène à
+  // l'onglet précédent en mode navigateur, au service précédent sinon. Suivi
+  // sur l'état plutôt qu'au clic : un service choisi par Ctrl+chiffre, par une
+  // notification ou par l'autre côté de l'écran partagé compte aussi.
+  const affiche = React.useRef({ service: null as string | null, tab: null as string | null });
+  const precedent = React.useRef({ service: null as string | null, tab: null as string | null });
+  React.useEffect(() => {
+    const id = state?.activeServiceId ?? null;
+    if (!id || id === affiche.current.service) return;
+    precedent.current.service = affiche.current.service;
+    affiche.current.service = id;
+  }, [state?.activeServiceId]);
+  React.useEffect(() => {
+    const id = state?.activeTabId ?? null;
+    if (!id || id === affiche.current.tab) return;
+    precedent.current.tab = affiche.current.tab;
+    affiche.current.tab = id;
+  }, [state?.activeTabId]);
+
+  // Un service masqué par le filtre de comptes n'est pas proposé : la fenêtre
+  // montrerait une page absente de la liste.
+  const revenirAuPrecedent = React.useCallback(() => {
+    if (state?.browserMode) {
+      const id = precedent.current.tab;
+      if (id && state.tabs.some((tab) => tab.id === id)) selectTab(id);
+      return;
+    }
+    const id = precedent.current.service;
+    if (id && services.some((s) => s.id === id)) selectService(id);
+  }, [state?.browserMode, state?.tabs, services, selectService, selectTab]);
+
   React.useEffect(
     () =>
       api.onShortcut((shortcut) => {
@@ -496,8 +527,10 @@ export default function App() {
         else if (shortcut.type === 'select-service') selectByIndex(shortcut.index ?? -1);
         else if (shortcut.type === 'trame') toggleTrame();
         else if (shortcut.type === 'find') chercher();
+        else if (shortcut.type === 'previous') revenirAuPrecedent();
       }),
     [
+      revenirAuPrecedent,
       openNewService,
       openNewAccount,
       toggleSidebar,
@@ -601,6 +634,7 @@ export default function App() {
             onToggleAccountCollapsed={toggleAccountCollapsed}
             onReorderAccounts={reorderAccounts}
             favorites={state.favorites}
+            apercus={state.apercus}
             onOpenFavorite={openFavorite}
             onRemoveFavorite={removeFavorite}
           />

@@ -30,6 +30,7 @@ const suggestions = require('./suggestions');
 const sponsors = require('./sponsors');
 const videos = require('./videos');
 const trame = require('./trame');
+const raccourcis = require('./raccourcis');
 
 // Chromium fait passer, depuis quelques versions, tout le son de l'application
 // par son annuleur d'écho : ce qui sort des haut-parleurs sert de référence
@@ -103,6 +104,23 @@ function quandCalquePret(fn) {
 // Dernière liste de suggestions montrée : le calque qui naît pour l'afficher
 // n'a pas encore chargé sa page quand elle part, il la reçoit à son arrivée.
 let dernieresSuggestions = null;
+
+// Aperçu montré au survol du panneau, gardé pour le calque qui naîtrait à
+// l'instant : le premier survol le crée, il le reçoit dès qu'il écoute.
+let dernierApercu = null;
+
+function envoyerApercu(apercu) {
+  dernierApercu = apercu;
+  if (!apercu) {
+    if (calque && !calque.isDestroyed() && calquePret) calque.webContents.send('apercu:etat', null);
+    return;
+  }
+  const c = ensureCalque();
+  if (!c) return;
+  // Toujours le plus récent : la ligne survolée a pu changer pendant l'attente.
+  quandCalquePret(() => c.isDestroyed() || c.webContents.send('apercu:etat', dernierApercu));
+  planifierFermetureCalque();
+}
 
 // Menus ouverts dans le calque : un identifiant par appel, et la promesse à
 // tenir quand le choix revient. Plusieurs peuvent se succéder très vite (un
@@ -229,7 +247,7 @@ function planifierFermetureCalque() {
     // Un panneau ou un menu ouvert vit dans cette fenêtre : la refermer le
     // ferait disparaître sous le doigt de l'utilisateur — et, pour un menu,
     // laisserait l'appelant attendre un choix qui ne viendrait jamais.
-    if (panneau || menuEnCours || dernieresSuggestions) return planifierFermetureCalque();
+    if (panneau || menuEnCours || dernieresSuggestions || dernierApercu) return planifierFermetureCalque();
     if (calque && !calque.isDestroyed()) calque.close();
   }, 15000);
   if (calqueTimer.unref) calqueTimer.unref();
@@ -563,6 +581,7 @@ async function selectTab(id) {
 
 async function closeTab(id) {
   views.destroyTab(id);
+  views.oublierApercu(id);
   const nextId = store.removeTab(id);
   // Fermer le dernier onglet ne doit pas laisser une fenêtre vide : on en
   // rouvre un neuf, comme n'importe quel navigateur.
@@ -778,6 +797,7 @@ function registerIpc() {
     calque.webContents.send('downloads:list', telechargements);
     calque.webContents.send('panel:state', panneau);
     calque.webContents.send('suggestions:etat', dernieresSuggestions);
+    calque.webContents.send('apercu:etat', dernierApercu);
     calquePret = true;
     majReceptiviteCalque();
     const enAttente = attenteCalque;
@@ -797,6 +817,7 @@ function registerIpc() {
   // vu le pointeur les quitter — la vue native le leur cache — et gardent leur
   // dernier élément survolé allumé. On leur signifie son départ.
   ipcMain.on('guest:pointeur', () => {
+    if (dernierApercu) envoyerApercu(null);
     const conge = { type: 'mouseLeave', x: 0, y: 0 };
     if (win && !win.isDestroyed()) win.webContents.sendInputEvent(conge);
     if (calque && !calque.isDestroyed()) calque.webContents.sendInputEvent(conge);
@@ -965,6 +986,7 @@ function registerIpc() {
 
   ipcMain.handle('service:remove', async (_e, id) => {
     views.destroyService(id);
+    views.oublierApercu(id);
     store.removeService(id);
     pushState();
     await restoreActive();
@@ -1178,6 +1200,73 @@ function registerIpc() {
   // --- ambiance YouTube ------------------------------------------------------
 
   ipcMain.handle('ambiance:actif', () => store.load().ambiance);
+
+  // --- revenir au précédent, aperçus au survol --------------------------------
+
+  ipcMain.handle('app:set-raccourci-precedent', (_e, reglage) => {
+    const valide = store.raccourciValide(reglage);
+    if (!valide) return false;
+    store.load().raccourciPrecedent = valide;
+    store.save();
+    pushState();
+    return true;
+  });
+
+  ipcMain.on('raccourci:pause', (_e, on) => raccourcis.pause(on));
+
+  ipcMain.handle('app:set-apercus', (_e, on) => {
+    const state = store.load();
+    state.apercus = Boolean(on);
+    // Couper l'aperçu, c'est aussi ne plus garder d'images des pages.
+    if (!state.apercus) views.apercus.clear();
+    store.save();
+    pushState();
+  });
+
+  ipcMain.on('apercu:montrer', (_e, demande) => {
+    const state = store.load();
+    const id = demande && demande.id;
+    const ancre = demande && demande.ancre;
+    if (!state.apercus || typeof id !== 'string' || !ancre) return;
+    // Ce qui est déjà à l'écran n'a pas besoin d'aperçu.
+    if (id === views.currentId || views.coteDe(id)) return envoyerApercu(null);
+    const service = store.getService(id);
+    const onglet = service ? null : store.getTab(id);
+    if (!service && !onglet) return;
+    const adresse = service ? service.url : onglet.url;
+    let hote = '';
+    try {
+      hote = new URL(views.urlOf(id) || adresse).hostname.replace(/^www\./, '');
+    } catch {}
+    const compte = service ? store.accountOf(id) : null;
+    // Mode discret : les autres clients sont floutés dans le panneau pendant un
+    // partage d'écran. Leur page ne doit pas s'afficher en grand à côté.
+    if (state.discreet && service) {
+      const montre =
+        state.activeAccountIds.length === 1
+          ? state.activeAccountIds[0]
+          : store.accountOf(state.activeServiceId)?.id;
+      if (service.accountId !== montre) return envoyerApercu(null);
+    }
+    envoyerApercu({
+      id,
+      nom: service ? service.name : onglet.title || hote,
+      hote,
+      couleur: compte ? compte.color : null,
+      image: views.apercus.get(id) || null,
+      enVeille: !views.views.has(id),
+      ancre: {
+        x: Number(ancre.x) || 0,
+        y: Number(ancre.y) || 0,
+        width: Number(ancre.width) || 0,
+        height: Number(ancre.height) || 0
+      }
+    });
+  });
+
+  ipcMain.on('apercu:cacher', () => {
+    if (dernierApercu) envoyerApercu(null);
+  });
 
   ipcMain.handle('app:set-ambiance', (_e, on) => {
     const state = store.load();
@@ -1816,6 +1905,10 @@ if (!app.requestSingleInstanceLock()) {
     nativeTheme.themeSource = store.load().theme || 'system';
     i18n.setLanguage(store.load().language);
     registerIpc();
+    raccourcis.brancher({
+      lire: () => store.load().raccourciPrecedent,
+      declencher: () => send('app:shortcut', { type: 'previous' })
+    });
     buildMenu();
     createWindow();
     await restoreActive();

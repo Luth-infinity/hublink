@@ -462,5 +462,18 @@
   "Cliquer pour ouvrir": "Click to open",
   "Désactivée ici": "Off here",
   "Activer {nom} pour {client}": "Turn on {nom} for {client}",
-  "Ajouter depuis le Chrome Web Store": "Add from the Chrome Web Store"
+  "Ajouter depuis le Chrome Web Store": "Add from the Chrome Web Store",
+  "Espace": "Space",
+  "Maj": "Shift",
+  "En veille": "Asleep",
+  "En veille, se recharge au clic": "Asleep, reloads on click",
+  "Pas encore d’aperçu": "No preview yet",
+  "Ajoutez Ctrl, Alt ou Maj : une touche seule servirait à écrire.": "Add Ctrl, Alt or Shift: a single key is needed for typing.",
+  "Ce raccourci sert déjà dans Hublink ou dans les pages.": "This shortcut is already used in Hublink or in web pages.",
+  "Revenir au précédent": "Back to previous",
+  "Un raccourci ramène au service affiché juste avant, et un second appui y retourne : de Gmail à Notion et retour, sans la souris. En mode navigateur, il passe d'un onglet à l'autre.": "A shortcut takes you back to the service you were just on, and pressing it again returns: from Gmail to Notion and back, without the mouse. In browser mode, it switches between tabs.",
+  "Appuyez sur la combinaison voulue… (Échap pour annuler)": "Press the key combination… (Esc to cancel)",
+  "Revenir à {touches}": "Reset to {touches}",
+  "Aperçu au survol": "Hover preview",
+  "Survoler un service ou un onglet du panneau montre sa page dans une vignette, telle que vous l'avez laissée. Coupé, Hublink ne garde plus d'image de vos pages.": "Hovering a service or tab in the sidebar shows its page in a thumbnail, as you left it. When off, Hublink keeps no images of your pages."
 }

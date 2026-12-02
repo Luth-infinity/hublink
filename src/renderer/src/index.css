@@ -657,3 +657,20 @@ html.cadre-page [data-panneau] [role='switch'][data-state='unchecked'] {
 html.cadre-page [data-panneau] [role='switch'][data-state='unchecked'] > span {
   background: var(--cadre-carte);
 }
+
+/* L'aperçu au survol du panneau : l'image arrive en fondu, sans bond. */
+@keyframes apparait {
+  from {
+    opacity: 0;
+  }
+}
+
+.apparait {
+  animation: apparait 140ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apparait {
+    animation: none;
+  }
+}

@@ -19,6 +19,134 @@ import { ExtensionsPanel } from '@/components/ExtensionsPanel';
 import { AboutPanel } from '@/components/AboutPanel';
 import { t } from '@/lib/i18n';
 import { TrameLogo } from '@/components/TrameLogo';
+import { avecModificateur, nomDesTouches, touchesAffichees } from '@/lib/raccourci';
+
+const isMac = window.hublink.platform === 'darwin';
+
+/**
+ * Les raccourcis que l'application tient déjà. Le nôtre est intercepté avant
+ * tout le reste, menu compris : le laisser prendre l'un de ceux-là le ferait
+ * disparaître sans un mot. Copier, coller et annuler sont ceux des pages.
+ */
+function raccourcisPris() {
+  const mod = isMac ? 'Cmd' : 'Ctrl';
+  const lettres = ['A', 'B', 'C', 'F', 'J', 'N', 'R', 'V', 'X', 'Z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+  return new Set([
+    ...lettres.map((l) => `${mod}+${l}`),
+    `${mod}+Shift+N`,
+    `${mod}+Shift+R`,
+    `${mod}+Shift+S`,
+    `${mod}+Shift+E`,
+    `${mod}+Shift+Z`,
+    `${mod}+Alt+I`,
+    `${mod}+Equal`,
+    `${mod}+Minus`
+  ]);
+}
+
+function Touches({ touches }: { touches: string }) {
+  return (
+    <span className="flex items-center gap-1">
+      {touchesAffichees(touches, isMac).map((touche, i) => (
+        <kbd
+          key={i}
+          className="min-w-6 rounded border border-border bg-muted px-1.5 py-0.5 text-center font-mono text-[11px] text-foreground"
+        >
+          {touche}
+        </kbd>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Le raccourci « revenir au précédent » : on clique, on appuie sur la
+ * combinaison voulue. Échap annule. Pendant la saisie, le principal cesse
+ * d'intercepter l'ancien raccourci, sans quoi on ne pourrait pas le retaper.
+ */
+function RaccourciPrecedent({ reglage }: { reglage: { actif: boolean; touches: string } }) {
+  const api = window.hublink;
+  const [saisie, setSaisie] = React.useState(false);
+  const [refus, setRefus] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!saisie) return;
+    api.raccourciPrecedent.pause(true);
+    const touche = async (e: KeyboardEvent) => {
+      // Phase de capture sur la fenêtre : la modale ne doit pas voir Échap,
+      // ni la page le raccourci qu'on est en train de choisir.
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape' && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) {
+        setRefus(null);
+        return setSaisie(false);
+      }
+      const touches = nomDesTouches(e);
+      if (!touches) return;
+      if (!avecModificateur(touches)) return setRefus(t('Ajoutez Ctrl, Alt ou Maj : une touche seule servirait à écrire.'));
+      if (raccourcisPris().has(touches)) return setRefus(t('Ce raccourci sert déjà dans Hublink ou dans les pages.'));
+      setRefus(null);
+      setSaisie(false);
+      await api.raccourciPrecedent.regler({ actif: reglage.actif, touches });
+    };
+    window.addEventListener('keydown', touche, true);
+    return () => {
+      window.removeEventListener('keydown', touche, true);
+      api.raccourciPrecedent.pause(false);
+    };
+  }, [saisie, reglage.actif]);
+
+  return (
+    <div className="grid gap-2">
+      <div className="flex items-start justify-between gap-4">
+        <div className="grid gap-1">
+          <h3 className="text-sm font-medium">{t('Revenir au précédent')}</h3>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {t("Un raccourci ramène au service affiché juste avant, et un second appui y retourne : de Gmail à Notion et retour, sans la souris. En mode navigateur, il passe d'un onglet à l'autre.")}
+          </p>
+        </div>
+        <Switch
+          checked={reglage.actif}
+          onCheckedChange={(actif) => api.raccourciPrecedent.regler({ actif, touches: reglage.touches })}
+          aria-label={t('Revenir au précédent')}
+          className="mt-0.5 shrink-0"
+        />
+      </div>
+      {reglage.actif && (
+        <div className="flex flex-wrap items-center gap-2">
+          {saisie ? (
+            <span className="rounded-md border border-ring px-2.5 py-1 text-xs text-muted-foreground">
+              {t('Appuyez sur la combinaison voulue… (Échap pour annuler)')}
+            </span>
+          ) : (
+            <Touches touches={reglage.touches} />
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 px-3 text-xs"
+            onClick={() => {
+              setRefus(null);
+              setSaisie((en) => !en);
+            }}
+          >
+            {saisie ? t('Annuler') : t('Modifier…')}
+          </Button>
+          {!saisie && reglage.touches !== 'Ctrl+Tab' && (
+            <button
+              type="button"
+              onClick={() => api.raccourciPrecedent.regler({ actif: true, touches: 'Ctrl+Tab' })}
+              className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            >
+              {t('Revenir à {touches}', { touches: touchesAffichees('Ctrl+Tab', isMac).join(' ') })}
+            </button>
+          )}
+        </div>
+      )}
+      {refus && <p className="text-xs text-destructive">{refus}</p>}
+    </div>
+  );
+}
 
 /**
  * Où arrivent les vidéos YouTube. Le chemin est montré en entier : c'est
@@ -351,6 +479,29 @@ export function SettingsDialog({
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {t("« Système » suit le réglage de macOS ou de Windows. La couleur du compte filtré teinte légèrement l'interface, dans les deux thèmes.")}
               </p>
+            </section>
+
+            <Separator className="my-6" />
+
+            <section className="grid gap-4">
+              <RaccourciPrecedent reglage={state.raccourciPrecedent} />
+
+              <Separator />
+
+              <div className="flex items-start justify-between gap-4">
+                <div className="grid gap-1">
+                  <h3 className="text-sm font-medium">{t('Aperçu au survol')}</h3>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {t("Survoler un service ou un onglet du panneau montre sa page dans une vignette, telle que vous l'avez laissée. Coupé, Hublink ne garde plus d'image de vos pages.")}
+                  </p>
+                </div>
+                <Switch
+                  checked={state.apercus}
+                  onCheckedChange={(on) => window.hublink.apercu.regler(on)}
+                  aria-label={t('Aperçu au survol')}
+                  className="mt-0.5 shrink-0"
+                />
+              </div>
             </section>
 
             <Separator className="my-6" />
