@@ -116,17 +116,28 @@ export default function App() {
     }
   }, [filteredColor, isDark]);
 
-  // La couleur de la page affichée, relevée par le principal.
-  React.useEffect(
-    () =>
-      api.cadre.onCouleur((couleur) => {
-        const root = document.documentElement;
-        for (const [nom, valeur] of Object.entries(couleursCadre(couleur))) root.style.setProperty(nom, valeur);
-        root.classList.add('cadre-page');
-        setSombreCadre(cadreSombre(couleur));
-      }),
-    []
-  );
+  // La couleur de la page affichée, relevée par le principal. Coupée dans les
+  // réglages, le cadre garde ses cartes mais reprend les couleurs du thème.
+  const couleurPage = state?.cadreCouleur ?? true;
+  const couleurPageRef = React.useRef(couleurPage);
+  couleurPageRef.current = couleurPage;
+  React.useEffect(() => {
+    document.documentElement.classList.add('cadre');
+    return api.cadre.onCouleur((couleur) => {
+      if (!couleurPageRef.current) return;
+      const root = document.documentElement;
+      for (const [nom, valeur] of Object.entries(couleursCadre(couleur))) root.style.setProperty(nom, valeur);
+      root.classList.add('cadre-page');
+      setSombreCadre(cadreSombre(couleur));
+    });
+  }, []);
+  React.useEffect(() => {
+    if (couleurPage) return;
+    const root = document.documentElement;
+    root.classList.remove('cadre-page');
+    for (const nom of Object.keys(couleursCadre('#ffffff'))) root.style.removeProperty(nom);
+    setSombreCadre(null);
+  }, [couleurPage]);
 
   const service = state?.services.find((s) => s.id === state.activeServiceId) ?? null;
   const account = state?.accounts.find((a) => a.id === service?.accountId) ?? null;

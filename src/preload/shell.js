@@ -80,7 +80,8 @@ contextBridge.exposeInMainWorld('hublink', {
     onPresent: (handler) => on('media:present', handler)
   },
   cadre: {
-    onCouleur: (handler) => on('cadre:couleur', handler)
+    onCouleur: (handler) => on('cadre:couleur', handler),
+    regler: (on) => invoke('app:set-cadre-couleur', on)
   },
 
   nav: {

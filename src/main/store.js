@@ -56,6 +56,7 @@ function seed() {
     raccourciPrecedent: { actif: true, touches: 'Ctrl+Tab' },
     // Aperçu de la page au survol d'un service ou d'un onglet du panneau.
     apercus: true,
+    cadreCouleur: true,
     // Dossier où arrivent les vidéos YouTube téléchargées. Vide, ce sont les
     // Téléchargements du système, comme pour le reste.
     dossierVideos: null,
@@ -135,6 +136,7 @@ function normalize(state) {
   if (typeof state.ambiance !== 'boolean') state.ambiance = false;
   state.raccourciPrecedent = raccourciValide(state.raccourciPrecedent) || seed().raccourciPrecedent;
   if (typeof state.apercus !== 'boolean') state.apercus = true;
+  if (typeof state.cadreCouleur !== 'boolean') state.cadreCouleur = true;
   if (typeof state.dossierVideos !== 'string') state.dossierVideos = null;
   if (!Array.isArray(state.favorites)) state.favorites = [];
   if (!Array.isArray(state.history)) state.history = [];
@@ -657,6 +659,7 @@ function exportConfig() {
     ambiance: s.ambiance,
     raccourciPrecedent: s.raccourciPrecedent,
     apercus: s.apercus,
+    cadreCouleur: s.cadreCouleur,
     accounts: s.accounts.map((a) => ({
       id: a.id,
       name: a.name,
@@ -759,6 +762,7 @@ function importConfig(data) {
   if (typeof data.ambiance === 'boolean') s.ambiance = data.ambiance;
   if (raccourciValide(data.raccourciPrecedent)) s.raccourciPrecedent = raccourciValide(data.raccourciPrecedent);
   if (typeof data.apercus === 'boolean') s.apercus = data.apercus;
+  if (typeof data.cadreCouleur === 'boolean') s.cadreCouleur = data.cadreCouleur;
 
   s.activeAccountIds = [];
   s.activeServiceId = s.services[0] ? s.services[0].id : null;

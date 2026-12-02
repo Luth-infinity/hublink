@@ -35,21 +35,23 @@ function dominante(image) {
 
 /**
  * @param {{ courante: () => import('electron').WebContentsView | null,
+ *           actif: () => boolean,
  *           emettre: (couleur: string) => void }} options
  */
-function creerCadre({ courante, emettre }) {
+function creerCadre({ courante, actif, emettre }) {
   const memoire = new WeakMap(); // vue → dernière couleur lue
   let derniere = null;
 
   const annoncer = (couleur) => {
-    if (!couleur || couleur === derniere) return;
+    if (!couleur || couleur === derniere || !actif()) return;
     derniere = couleur;
     emettre(couleur);
   };
 
   async function relever(vue) {
     const wc = vue?.webContents;
-    if (!wc || wc.isDestroyed() || wc.isLoadingMainFrame()) return;
+    // Réglage coupé : le shell garde son thème, rien ne sert de capturer.
+    if (!actif() || !wc || wc.isDestroyed() || wc.isLoadingMainFrame()) return;
     const { width } = vue.getBounds();
     if (width < 10) return;
     try {
@@ -87,6 +89,11 @@ function creerCadre({ courante, emettre }) {
       if (!vue) return;
       annoncer(memoire.get(vue));
       setTimeout(() => courante() === vue && relever(vue), 60);
+    },
+    /** Le réglage revient : on oublie la dernière annonce, que la couleur reparte. */
+    relancer() {
+      derniere = null;
+      this.montrer(courante());
     },
     actuelle: () => derniere
   };

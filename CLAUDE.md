@@ -604,6 +604,15 @@ presque blanc sur Gmail.
   autour de la zone `[data-page]` : la vue native passe par-dessus, pas autour.
 - Seules les couleurs fondent : la page change d'un coup, une vue native ne se
   fond pas.
+- **La couleur se coupe** (« Couleur de la page », `cadreCouleur`, 0.7.9) : des
+  utilisateurs voulaient garder leur thème. Les cartes restent : la classe `cadre`
+  porte la mise en page, `cadre-page` seulement les couleurs. Coupé, le principal
+  ne capture plus rien, et `relancer()` renvoie la couleur dès qu'on rallume.
+- **Ctrl+Tab fait apparaître la page en fondu** (180 ms, `fondre` dans `views.js`) :
+  la bascule paraissait brutale. Le raccourci date sa demande (`fonduDemande`), le
+  `show` qui suit l'exécute : opacité de `html` animée dans la page, fond de la vue
+  transparent le temps du fondu, pour monter depuis la couleur du cadre et non du
+  blanc. Les clics du panneau ne fondent pas.
 
 ## Les couleurs de compte sont libres, leur affichage non
 

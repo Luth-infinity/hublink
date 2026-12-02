@@ -479,6 +479,20 @@ export function SettingsDialog({
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {t("« Système » suit le réglage de macOS ou de Windows. La couleur du compte filtré teinte légèrement l'interface, dans les deux thèmes.")}
               </p>
+              <div className="mt-2 flex items-start justify-between gap-4">
+                <div className="grid gap-1">
+                  <h3 className="text-sm font-medium">{t('Couleur de la page')}</h3>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {t('Le cadre autour du panneau et de la page prend la couleur du service affiché. Coupé, il garde le thème choisi.')}
+                  </p>
+                </div>
+                <Switch
+                  checked={state.cadreCouleur}
+                  onCheckedChange={(on) => window.hublink.cadre.regler(on)}
+                  aria-label={t('Couleur de la page')}
+                  className="mt-0.5 shrink-0"
+                />
+              </div>
             </section>
 
             <Separator className="my-6" />

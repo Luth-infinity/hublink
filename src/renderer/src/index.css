@@ -603,10 +603,19 @@ html.partage #root {
 @property --cadre-actif { syntax: '<color>'; inherits: true; initial-value: transparent; }
 @property --cadre-ligne { syntax: '<color>'; inherits: true; initial-value: transparent; }
 
-html.cadre-page {
+/* Les cartes restent quand la couleur de la page est coupée : le cadre prend
+   alors les couleurs du thème choisi. */
+html.cadre {
   /* À 8 px, le panneau paraissait collé à la page et à la barre. */
   --cadre-marge: 14px;
   --cadre-rayon: 12px;
+}
+html.cadre:not(.cadre-page) {
+  --cadre-carte: var(--shell-raised);
+  --cadre-ligne: var(--shell-border);
+}
+
+html.cadre-page {
   --shell: var(--cadre-fond);
   --shell-raised: var(--cadre-carte);
   --shell-border: var(--cadre-ligne);
@@ -625,7 +634,7 @@ html.cadre-page {
     --cadre-ligne 0.6s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-html.cadre-page [data-panneau] {
+html.cadre [data-panneau] {
   margin: var(--cadre-marge) 0 var(--cadre-marge) var(--cadre-marge);
   border: 0;
   border-radius: var(--cadre-rayon);
@@ -637,7 +646,7 @@ html.cadre-page [data-panneau] {
 
 /* La vue native se pose sur la zone mesurée : la marge ici la décolle du
    bord, et le principal lui arrondit les coins. */
-html.cadre-page [data-page] {
+html.cadre [data-page] {
   margin: var(--cadre-marge) var(--cadre-marge) var(--cadre-marge) var(--cadre-marge);
   border-radius: var(--cadre-rayon);
   /* Dessinée hors de la zone, donc visible autour de la vue native : sans

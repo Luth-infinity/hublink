@@ -475,5 +475,7 @@
   "Appuyez sur la combinaison voulue… (Échap pour annuler)": "Press the key combination… (Esc to cancel)",
   "Revenir à {touches}": "Reset to {touches}",
   "Aperçu au survol": "Hover preview",
-  "Survoler un service ou un onglet du panneau montre sa page dans une vignette, telle que vous l'avez laissée. Coupé, Hublink ne garde plus d'image de vos pages.": "Hovering a service or tab in the sidebar shows its page in a thumbnail, as you left it. When off, Hublink keeps no images of your pages."
+  "Survoler un service ou un onglet du panneau montre sa page dans une vignette, telle que vous l'avez laissée. Coupé, Hublink ne garde plus d'image de vos pages.": "Hovering a service or tab in the sidebar shows its page in a thumbnail, as you left it. When off, Hublink keeps no images of your pages.",
+  "Couleur de la page": "Page color",
+  "Le cadre autour du panneau et de la page prend la couleur du service affiché. Coupé, il garde le thème choisi.": "The frame around the sidebar and the page takes on the color of the service on screen. When off, it keeps the chosen theme."
 }

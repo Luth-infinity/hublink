@@ -17,6 +17,9 @@ const { creerCadre } = require('./cadre');
 // paraisse posée, comme une carte. Pas en plein écran ni dans la fenêtre vidéo.
 const RAYON = 10;
 
+// Le fondu de la page au raccourci « précédent » : à peine perceptible, il ôte le saut.
+const FONDU_MS = 180;
+
 // Domaines d'authentification qui exigent une vraie popup : on les ouvre dans
 // une fenêtre enfant partageant la session, sinon le SSO casse.
 const AUTH_HOSTS = [
@@ -145,6 +148,7 @@ class ViewManager {
     this.onEvent = () => {};
     this.cadre = creerCadre({
       courante: () => this.current,
+      actif: () => store.load().cadreCouleur,
       emettre: (couleur) => this.onEvent('cadre-couleur', { couleur })
     });
   }
@@ -170,6 +174,36 @@ class ViewManager {
         if (this.apercus.size > 40) this.apercus.delete(this.apercus.keys().next().value);
       })
       .catch(() => {});
+  }
+
+  /**
+   * Le raccourci « précédent » fait apparaître la page en fondu : passer d'un
+   * service à l'autre en un éclair paraissait brutal. La bascule passe par le
+   * shell, d'où cette demande datée, consommée par le `show` qui suit.
+   */
+  fonduAttendu() {
+    const attendu = Date.now() - this.fonduDemande < 1000;
+    this.fonduDemande = 0;
+    return attendu;
+  }
+
+  /**
+   * La page monte en opacité sur un fond de vue transparent : on voit donc
+   * arriver la page depuis la couleur du cadre, pas depuis du blanc. Lancé
+   * avant d'afficher la vue, sans l'attendre plus de 60 ms.
+   */
+  async fondre(vue) {
+    const wc = vue.webContents;
+    if (wc.isDestroyed()) return;
+    vue.setBackgroundColor('#00000000');
+    const lancer = wc
+      .executeJavaScript(
+        `matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ${FONDU_MS}, easing: 'ease-out' }); 0`
+      )
+      .catch(() => {});
+    await Promise.race([lancer, new Promise((r) => setTimeout(r, 60))]);
+    clearTimeout(this.minuteurFondu);
+    this.minuteurFondu = setTimeout(() => wc.isDestroyed() || vue.setBackgroundColor('#ffffff'), FONDU_MS + 80);
   }
 
   oublierApercu(id) {
@@ -810,6 +844,10 @@ class ViewManager {
     this.currentId = view ? tabId : null;
     if (!view) return;
 
+    if (this.fonduAttendu() && !this.pleinEcran) {
+      await this.fondre(view);
+      if (demande !== this.demande) return;
+    }
     this.lastActiveAt.set(tabId, Date.now());
     this.window.contentView.addChildView(view);
     view.setBounds(this.geometrie());
@@ -1010,6 +1048,10 @@ class ViewManager {
     this.currentId = view ? serviceId : null;
     if (!view) return;
 
+    if (this.fonduAttendu() && !this.pleinEcran) {
+      await this.fondre(view);
+      if (demande !== this.demande) return;
+    }
     this.lastActiveAt.set(serviceId, Date.now());
     this.window.contentView.addChildView(view);
     view.setBounds(this.geometrie());

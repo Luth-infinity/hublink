@@ -1223,6 +1223,15 @@ function registerIpc() {
     pushState();
   });
 
+  ipcMain.handle('app:set-cadre-couleur', (_e, on) => {
+    const state = store.load();
+    state.cadreCouleur = Boolean(on);
+    store.save();
+    pushState();
+    // Rallumé : la couleur de la page affichée repart aussitôt, sans attendre le relevé suivant.
+    if (state.cadreCouleur) views.cadre.relancer();
+  });
+
   ipcMain.on('apercu:montrer', (_e, demande) => {
     const state = store.load();
     const id = demande && demande.id;
@@ -1907,7 +1916,10 @@ if (!app.requestSingleInstanceLock()) {
     registerIpc();
     raccourcis.brancher({
       lire: () => store.load().raccourciPrecedent,
-      declencher: () => send('app:shortcut', { type: 'previous' })
+      declencher: () => {
+        views.fonduDemande = Date.now();
+        send('app:shortcut', { type: 'previous' });
+      }
     });
     buildMenu();
     createWindow();

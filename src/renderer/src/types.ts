@@ -132,6 +132,7 @@ export type AppState = {
   raccourciPrecedent: { actif: boolean; touches: string };
   /** Aperçu de la page au survol d'un service ou d'un onglet du panneau. */
   apercus: boolean;
+  cadreCouleur: boolean;
   /** Dossier des vidéos YouTube téléchargées ; vide, les Téléchargements du système. */
   dossierVideos: string | null;
   favorites: Favorite[];
@@ -332,6 +333,7 @@ declare global {
 
       cadre: {
         onCouleur(handler: (couleur: string) => void): () => void;
+        regler(on: boolean): Promise<void>;
       };
 
       nav: {
