@@ -1122,7 +1122,7 @@ function registerIpc() {
 
   ipcMain.handle('browser:toggle', async (_e, on) => {
     const state = store.load();
-    const next = typeof on === 'boolean' ? on : !state.browserMode;
+    const next = (typeof on === 'boolean' ? on : !state.browserMode) && state.fonctions.navigateur;
     store.setBrowserMode(next);
     pushState();
     await restoreActive();
@@ -1593,9 +1593,25 @@ function registerIpc() {
     pushState();
   });
 
+  // Retirer une fonction l'arrête aussi : sans son bouton, on ne pourrait plus
+  // sortir du mode navigateur ni de la discrétion. Le menu natif est refait,
+  // ses entrées suivent les boutons.
+  ipcMain.handle('app:set-fonction', async (_e, cle, on) => {
+    const state = store.load();
+    if (!(cle in state.fonctions)) return;
+    state.fonctions = { ...state.fonctions, [cle]: Boolean(on) };
+    if (!state.fonctions.discretion) state.discreet = false;
+    const sortirDuNavigateur = !state.fonctions.navigateur && state.browserMode;
+    if (sortirDuNavigateur) store.setBrowserMode(false);
+    store.save();
+    buildMenu();
+    pushState();
+    if (sortirDuNavigateur) await restoreActive();
+  });
+
   ipcMain.handle('app:set-discreet', (_e, on) => {
     const state = store.load();
-    state.discreet = typeof on === 'boolean' ? on : !state.discreet;
+    state.discreet = (typeof on === 'boolean' ? on : !state.discreet) && state.fonctions.discretion;
     store.save();
     pushState();
     return state.discreet;
@@ -1852,6 +1868,7 @@ function registerExtensionIpc() {
 
 function buildMenu() {
   const mod = process.platform === 'darwin' ? 'Cmd' : 'Ctrl';
+  const { fonctions } = store.load();
   const template = [
     ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []),
     {
@@ -1873,15 +1890,19 @@ function buildMenu() {
           accelerator: `${mod}+Shift+R`,
           click: () => views.withCurrent((wc) => wc.reloadIgnoringCache())
         },
-        {
-          label: t('Capturer la page entière'),
-          accelerator: `${mod}+Shift+S`,
-          click: () => send('app:shortcut', { type: 'capture-full' })
-        },
-        {
-          label: t('Capturer la zone visible'),
-          click: () => send('app:shortcut', { type: 'capture-visible' })
-        },
+        ...(fonctions.capture
+          ? [
+              {
+                label: t('Capturer la page entière'),
+                accelerator: `${mod}+Shift+S`,
+                click: () => send('app:shortcut', { type: 'capture-full' })
+              },
+              {
+                label: t('Capturer la zone visible'),
+                click: () => send('app:shortcut', { type: 'capture-visible' })
+              }
+            ]
+          : []),
         { type: 'separator' },
         {
           label: t('Mettre en veille les services inactifs'),
@@ -1905,11 +1926,9 @@ function buildMenu() {
             send('app:shortcut', { type: 'find' });
           }
         },
-        {
-          label: 'Trame',
-          accelerator: `${mod}+J`,
-          click: () => send('app:shortcut', { type: 'trame' })
-        },
+        ...(fonctions.trame
+          ? [{ label: 'Trame', accelerator: `${mod}+J`, click: () => send('app:shortcut', { type: 'trame' }) }]
+          : []),
         {
           label: t('Afficher / masquer le panneau'),
           accelerator: `${mod}+B`,

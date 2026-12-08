@@ -19,6 +19,10 @@ function uid(prefix) {
   return `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 }
 
+// Toutes présentes par défaut : on retire ce qui encombre, on ne part pas à
+// la recherche de ce qui manque.
+const FONCTIONS = { discretion: true, navigateur: true, trame: true, capture: true };
+
 function seed() {
   return {
     version: 2,
@@ -57,6 +61,9 @@ function seed() {
     // Aperçu de la page au survol d'un service ou d'un onglet du panneau.
     apercus: true,
     cadreCouleur: true,
+    // Les fonctions qu'on peut retirer de l'interface quand on ne s'en sert
+    // pas : leur bouton disparaît, leur raccourci et leur menu avec.
+    fonctions: { ...FONCTIONS },
     // Dossier où arrivent les vidéos YouTube téléchargées. Vide, ce sont les
     // Téléchargements du système, comme pour le reste.
     dossierVideos: null,
@@ -123,6 +130,13 @@ function raccourciValide(r) {
   return { actif: r.actif !== false, touches: r.touches };
 }
 
+function fonctionsValides(valeur) {
+  const v = valeur && typeof valeur === 'object' ? valeur : {};
+  return Object.fromEntries(
+    Object.keys(FONCTIONS).map((cle) => [cle, typeof v[cle] === 'boolean' ? v[cle] : FONCTIONS[cle]])
+  );
+}
+
 function normalize(state) {
   if (!Array.isArray(state.accounts) || state.accounts.length === 0) {
     state.accounts = seed().accounts;
@@ -137,6 +151,10 @@ function normalize(state) {
   state.raccourciPrecedent = raccourciValide(state.raccourciPrecedent) || seed().raccourciPrecedent;
   if (typeof state.apercus !== 'boolean') state.apercus = true;
   if (typeof state.cadreCouleur !== 'boolean') state.cadreCouleur = true;
+  state.fonctions = fonctionsValides(state.fonctions);
+  // Une fonction retirée ne doit pas rester enclenchée sans bouton pour l'arrêter.
+  if (!state.fonctions.discretion) state.discreet = false;
+  if (!state.fonctions.navigateur) state.browserMode = false;
   if (typeof state.dossierVideos !== 'string') state.dossierVideos = null;
   if (!Array.isArray(state.favorites)) state.favorites = [];
   if (!Array.isArray(state.history)) state.history = [];
@@ -660,6 +678,7 @@ function exportConfig() {
     raccourciPrecedent: s.raccourciPrecedent,
     apercus: s.apercus,
     cadreCouleur: s.cadreCouleur,
+    fonctions: s.fonctions,
     accounts: s.accounts.map((a) => ({
       id: a.id,
       name: a.name,
@@ -763,6 +782,7 @@ function importConfig(data) {
   if (raccourciValide(data.raccourciPrecedent)) s.raccourciPrecedent = raccourciValide(data.raccourciPrecedent);
   if (typeof data.apercus === 'boolean') s.apercus = data.apercus;
   if (typeof data.cadreCouleur === 'boolean') s.cadreCouleur = data.cadreCouleur;
+  if (data.fonctions) s.fonctions = fonctionsValides(data.fonctions);
 
   s.activeAccountIds = [];
   s.activeServiceId = s.services[0] ? s.services[0].id : null;

@@ -5,7 +5,6 @@ import type {
   AppState,
   EcranPartage as EtatPartage,
   Download,
-  LoadedExtension,
   NavState,
   Service,
   Theme,
@@ -58,7 +57,6 @@ function accorderBarre(fond: string, texte: string) {
 export default function App() {
   const [state, setState] = React.useState<AppState | null>(null);
   const [nav, setNav] = React.useState<NavState | null>(null);
-  const [loadedExtensions, setLoadedExtensions] = React.useState<LoadedExtension[]>([]);
 
   const [serviceDialog, setServiceDialog] = React.useState<{ open: boolean; service: Service | null }>({
     open: false,
@@ -345,24 +343,6 @@ export default function App() {
     };
   }, [ready]);
 
-  // La liste des extensions chargées dépend de la session du compte courant.
-  // La clé est volontairement une chaîne : `state.extensions` est un nouveau
-  // tableau à chaque rafraîchissement, ce qui relancerait l'effet en boucle.
-  const extensionsKey = (state?.extensions ?? [])
-    .map((ext) => `${ext.id}:${account ? ext.enabled[account.id] !== false : false}`)
-    .join('|');
-
-  React.useEffect(() => {
-    if (!account) return setLoadedExtensions([]);
-    let cancelled = false;
-    api.extensions.loaded(account.id).then((list) => {
-      if (!cancelled) setLoadedExtensions(list);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [account?.id, extensionsKey]);
-
   // Total des non-lus, tous comptes confondus : c'est ce qui doit remonter au
   // dock ou à la barre des tâches, même quand un filtre masque des services.
   const totalUnread = (state?.services ?? []).reduce((sum, s) => sum + (s.badge || 0), 0);
@@ -429,14 +409,19 @@ export default function App() {
     setSettingsTab(tab);
     setSettingsOpen(true);
   }, []);
-  const openAccounts = React.useCallback(() => openSettings('general'), [openSettings]);
+  const openAccounts = React.useCallback(() => openSettings('comptes'), [openSettings]);
   const openExtensions = React.useCallback(() => openSettings('extensions'), [openSettings]);
   const setTheme = React.useCallback((theme: Theme) => api.setTheme(theme), []);
   const setSleepDelay = React.useCallback((minutes: number) => api.setSleepDelay(minutes), []);
-  const captureFull = React.useCallback(() => api.capturePage({ fullPage: true, toClipboard: false }), []);
+  // Le raccourci peut venir d'une page, qui ne sait rien du réglage.
+  const avecCapture = state?.fonctions.capture ?? true;
+  const captureFull = React.useCallback(
+    () => avecCapture && api.capturePage({ fullPage: true, toClipboard: false }),
+    [avecCapture]
+  );
   const captureVisible = React.useCallback(
-    () => api.capturePage({ fullPage: false, toClipboard: false }),
-    []
+    () => avecCapture && api.capturePage({ fullPage: false, toClipboard: false }),
+    [avecCapture]
   );
   const toggleSidebar = React.useCallback(() => api.toggleSidebar(), []);
   // Pas de Trame en mode navigateur : elle lit les services d'un client, et un
@@ -456,12 +441,13 @@ export default function App() {
     setRecherche(null);
   }, [pageAffichee]);
 
+  const avecTrame = state?.fonctions.trame ?? true;
   const toggleTrame = React.useCallback(() => {
-    if (!browserMode) setTrameOpen((o) => !o);
-  }, [browserMode]);
+    if (!browserMode && avecTrame) setTrameOpen((o) => !o);
+  }, [browserMode, avecTrame]);
   React.useEffect(() => {
-    if (browserMode) setTrameOpen(false);
-  }, [browserMode]);
+    if (browserMode || !avecTrame) setTrameOpen(false);
+  }, [browserMode, avecTrame]);
   const closeTrame = React.useCallback(() => setTrameOpen(false), []);
 
   const filterAccount = React.useCallback((ids: string[]) => api.accounts.filter(ids), []);
@@ -639,11 +625,11 @@ export default function App() {
           )}
           ambiance={state.ambiance}
           onToggleFavorite={toggleFavorite}
-          loadedExtensions={loadedExtensions}
           onToggleSidebar={toggleSidebar}
-          onOpenExtensions={openExtensions}
           trameOpen={trameOpen}
           onToggleTrame={toggleTrame}
+          avecTrame={state.fonctions.trame}
+          avecCapture={state.fonctions.capture}
         />
 
         <div className="flex min-h-0 flex-1">
@@ -669,7 +655,8 @@ export default function App() {
             onSleepService={sleepService}
             onToggleLinkPolicy={toggleLinkPolicy}
             onReorder={reorder}
-            onOpenSettings={openAccounts}
+            onOpenSettings={openSettings}
+            onManageAccounts={openAccounts}
             browserMode={state.browserMode}
             tabs={state.tabs}
             activeTabId={state.activeTabId}
@@ -679,6 +666,8 @@ export default function App() {
             onAddTab={addTab}
             discreet={state.discreet}
             onToggleDiscreet={toggleDiscreet}
+            avecDiscretion={state.fonctions.discretion}
+            avecNavigateur={state.fonctions.navigateur}
             update={update}
             collapsedAccounts={state.collapsedAccounts}
             onToggleAccountCollapsed={toggleAccountCollapsed}

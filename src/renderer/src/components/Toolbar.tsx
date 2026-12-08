@@ -1,6 +1,6 @@
 import * as React from 'react';
-import { ArrowDownToLine, ArrowLeft, ArrowRight, Blocks, Camera, Download as DownloadIcon, ExternalLink, FileDown, FolderOpen, History, Home, PanelLeft, PanelLeftClose, PictureInPicture2, Puzzle, RotateCw, Search, Star, Trash2, X } from 'lucide-react';
-import type { Download, FormatVideo, LoadedExtension, MenuItem, NavState, Service } from '@/types';
+import { ArrowDownToLine, ArrowLeft, ArrowRight, Blocks, Camera, Download as DownloadIcon, ExternalLink, FileDown, FolderOpen, History, Home, PanelLeft, PanelLeftClose, PictureInPicture2, RotateCw, Search, Star, Trash2, X } from 'lucide-react';
+import type { Download, FormatVideo, MenuItem, NavState, Service } from '@/types';
 import { cn, hostOf } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { TrameLogo } from '@/components/TrameLogo';
@@ -11,11 +11,12 @@ type Props = {
   nav: NavState | null;
   isMac: boolean;
   sidebarCollapsed: boolean;
-  loadedExtensions: LoadedExtension[];
   onToggleSidebar: () => void;
-  onOpenExtensions: () => void;
   trameOpen: boolean;
   onToggleTrame: () => void;
+  /** Fonctions retirables : sans elles, leur bouton disparaît de la barre. */
+  avecTrame: boolean;
+  avecCapture: boolean;
   /** En mode navigateur, la barre d'adresse devient saisissable. */
   browserMode: boolean;
   /** L'URL affichée figure déjà dans les favoris. */
@@ -326,9 +327,7 @@ export function Toolbar({
   nav,
   isMac,
   sidebarCollapsed,
-  loadedExtensions,
   onToggleSidebar,
-  onOpenExtensions,
   browserMode,
   isFavorite,
   onToggleFavorite,
@@ -339,7 +338,9 @@ export function Toolbar({
   undoDelete,
   onUndoDelete,
   trameOpen,
-  onToggleTrame
+  onToggleTrame,
+  avecTrame,
+  avecCapture
 }: Props) {
   const api = window.hublink;
   const surYouTube = /^(m\.)?youtube\.com$/.test(hostOf(nav?.url ?? ''));
@@ -400,23 +401,6 @@ export function Toolbar({
     ]);
     if (!picked) return;
     api.capturePage({ fullPage: picked.startsWith('full'), toClipboard: picked.endsWith('copy') });
-  };
-
-  const openExtensionsMenu = async (e: React.MouseEvent<HTMLButtonElement>) => {
-    // Le popup s'ouvre sous le bouton, comme la barre d'extensions de Chrome.
-    const { x, y, width, height } = e.currentTarget.getBoundingClientRect();
-    // Une extension sans popup reçoit le clic (action.onClicked).
-    const items: MenuItem[] = loadedExtensions.length
-      ? loadedExtensions.map((ext) => ({ id: ext.chromeId, label: ext.name }))
-      : [{ id: 'none', label: t('Aucune extension chargée'), enabled: false }];
-
-    const picked = await api.popupMenu([
-      ...items,
-      { type: 'separator' },
-      { id: '__manage', label: t('Gérer les extensions…') }
-    ]);
-    if (picked === '__manage') onOpenExtensions();
-    else if (picked && picked !== 'none') api.extensions.openPopup(picked, { x, y, width, height });
   };
 
   return (
@@ -589,7 +573,7 @@ export function Toolbar({
             C'est de lui que part la carte de Trame, d'où l'identifiant. Absent
             du mode navigateur : Trame lit les services d'un client, et un
             onglet n'appartient à aucun. */}
-        {!browserMode && (
+        {avecTrame && !browserMode && (
           <button
             id="trame-bouton"
             type="button"
@@ -607,30 +591,22 @@ export function Toolbar({
         )}
         {browserMode && <HistoryButton open={openPanel === 'history'} />}
         <DownloadsButton downloads={downloads} open={openPanel === 'downloads'} />
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          disabled={!service && !browserMode}
-          onClick={openCaptureMenu}
-          className="text-shell-muted hover:bg-shell-active hover:text-shell-foreground"
-          aria-label={t('Capturer la page')}
-          title={t('Capturer la page')}
-        >
-          <Camera />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          onClick={openExtensionsMenu}
-          className="relative text-shell-muted hover:bg-shell-active hover:text-shell-foreground"
-          aria-label={t('Extensions de ce client')}
-          title={t('Extensions de ce client')}
-        >
-          <Puzzle />
-          {loadedExtensions.length > 0 && (
-            <span className="absolute right-1 bottom-1 size-1.5 rounded-full bg-emerald-500" />
-          )}
-        </Button>
+        {/* Les extensions n'ont plus de bouton ici : celui du pied du panneau
+            ouvre leurs popups, les active et les gère. Deux entrées pour la
+            même chose se faisaient concurrence. */}
+        {avecCapture && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            disabled={!service && !browserMode}
+            onClick={openCaptureMenu}
+            className="text-shell-muted hover:bg-shell-active hover:text-shell-foreground"
+            aria-label={t('Capturer la page')}
+            title={t('Capturer la page')}
+          >
+            <Camera />
+          </Button>
+        )}
       </div>
     </div>
   );

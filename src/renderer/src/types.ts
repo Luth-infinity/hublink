@@ -106,6 +106,8 @@ export type FormatVideo = 'mp4-1080' | 'mp4-720' | 'mp4-max' | 'mp3' | 'm4a' | '
 export type Theme = 'system' | 'light' | 'dark';
 export type Language = 'system' | 'fr' | 'en';
 
+export type Fonctions = { discretion: boolean; navigateur: boolean; trame: boolean; capture: boolean };
+
 export type AppState = {
   version: number;
   theme: Theme;
@@ -133,6 +135,8 @@ export type AppState = {
   /** Aperçu de la page au survol d'un service ou d'un onglet du panneau. */
   apercus: boolean;
   cadreCouleur: boolean;
+  /** Fonctions affichées : une fonction retirée perd son bouton, son raccourci et son menu. */
+  fonctions: Fonctions;
   /** Dossier des vidéos YouTube téléchargées ; vide, les Téléchargements du système. */
   dossierVideos: string | null;
   favorites: Favorite[];
@@ -459,6 +463,7 @@ declare global {
       setLanguage(language: Language): Promise<void>;
       setAccent(color: string | null): Promise<void>;
       setDiscreet(on?: boolean): Promise<boolean>;
+      setFonction(cle: keyof Fonctions, on: boolean): Promise<void>;
       setSkipSponsors(on: boolean): Promise<void>;
       trame: {
         cleEtat(): Promise<{ cle: boolean; chiffrement: boolean }>;

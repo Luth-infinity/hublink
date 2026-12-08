@@ -477,5 +477,22 @@
   "Aperçu au survol": "Hover preview",
   "Survoler un service ou un onglet du panneau montre sa page dans une vignette, telle que vous l'avez laissée. Coupé, Hublink ne garde plus d'image de vos pages.": "Hovering a service or tab in the sidebar shows its page in a thumbnail, as you left it. When off, Hublink keeps no images of your pages.",
   "Couleur de la page": "Page color",
-  "Le cadre autour du panneau et de la page prend la couleur du service affiché. Coupé, il garde le thème choisi.": "The frame around the sidebar and the page takes on the color of the service on screen. When off, it keeps the chosen theme."
+  "Le cadre autour du panneau et de la page prend la couleur du service affiché. Coupé, il garde le thème choisi.": "The frame around the sidebar and the page takes on the color of the service on screen. When off, it keeps the chosen theme.",
+  "{nom} est retiré de l’interface. Ces réglages attendent son retour.": "{nom} is hidden from the interface. These settings wait for its return.",
+  "Réafficher": "Show again",
+  "Fonctions": "Features",
+  "Mémoire et sauvegarde": "Memory and backup",
+  "Apparence": "Appearance",
+  "Retirez ce dont vous ne vous servez pas : le bouton disparaît, son raccourci et son menu avec. Rien n'est perdu, il suffit de le réafficher.": "Hide what you don't use: its button goes away, along with its shortcut and menu. Nothing is lost, just turn it back on.",
+  "Dans l'interface": "In the interface",
+  "Une bascule en bas du panneau masque les autres comptes, le temps d’un partage d’écran.": "A switch at the bottom of the sidebar hides the other accounts while you share your screen.",
+  "Une bascule en bas du panneau remplace les services par des onglets, hors de tout compte.": "A switch at the bottom of the sidebar swaps services for tabs, outside any account.",
+  "L'assistante de la barre du haut, qui résume ce qui se passe dans un client.": "The assistant in the top bar, which sums up what's going on in a client.",
+  "Capture d'écran": "Screenshot",
+  "Le bouton de la barre du haut qui enregistre ou copie la page, entière ou visible.": "The top bar button that saves or copies the page, in full or just the visible part.",
+  "Navigation": "Navigation",
+  "Le mode navigateur": "Browser mode",
+  "Lecture": "Playback",
+  "Téléchargement": "Download",
+  "Clé Groq": "Groq key"
 }

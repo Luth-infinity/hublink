@@ -200,6 +200,7 @@ contextBridge.exposeInMainWorld('hublink', {
   setLanguage: (language) => invoke('app:set-language', language),
   setAccent: (color) => invoke('app:set-accent', color),
   setDiscreet: (on) => invoke('app:set-discreet', on),
+  setFonction: (cle, on) => invoke('app:set-fonction', cle, on),
   setSkipSponsors: (on) => invoke('app:set-skip-sponsors', on),
 
   trame: {

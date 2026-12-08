@@ -46,6 +46,8 @@ type Props = {
   /** Déplace `draggedId` à la place de `targetId` dans l'ordre global. */
   onReorder: (draggedId: string, targetId: string) => void;
   onOpenSettings: () => void;
+  /** Le menu des comptes mène droit à leur section des Paramètres. */
+  onManageAccounts: () => void;
   /** Navigateur neutre : les onglets remplacent les services. */
   browserMode: boolean;
   tabs: Tab[];
@@ -69,6 +71,9 @@ type Props = {
   onRemoveFavorite: (id: string) => void;
   /** Aperçu de la page au survol d'un service ou d'un onglet. */
   apercus: boolean;
+  /** Fonctions retirables : sans elles, leur bascule quitte le pied du panneau. */
+  avecDiscretion: boolean;
+  avecNavigateur: boolean;
 };
 
 type Survol = {
@@ -187,6 +192,7 @@ function SidebarImpl({
   onToggleLinkPolicy,
   onReorder,
   onOpenSettings,
+  onManageAccounts,
   browserMode,
   tabs,
   activeTabId,
@@ -203,7 +209,9 @@ function SidebarImpl({
   favorites,
   onOpenFavorite,
   onRemoveFavorite,
-  apercus
+  apercus,
+  avecDiscretion,
+  avecNavigateur
 }: Props) {
   const survol = useApercu(apercus);
   const accountById = React.useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts]);
@@ -454,9 +462,8 @@ function SidebarImpl({
    * mettre en dessous ferait descendre le commutateur d'une ligne au moment
    * même où on le regarde basculer.
    */
-  const BrowserToggle = () => (
-    <ModeSwitch browserMode={browserMode} onToggle={onToggleBrowser} collapsed={collapsed} />
-  );
+  const BrowserToggle = () =>
+    avecNavigateur ? <ModeSwitch browserMode={browserMode} onToggle={onToggleBrowser} collapsed={collapsed} /> : null;
 
   /**
    * Les extensions du client affiché. Le panneau vit dans le calque : déplié
@@ -483,7 +490,7 @@ function SidebarImpl({
 
   /** Bascule du mode discrétion, jumelle de celle du mode navigateur. */
   const DiscreetToggle = () =>
-    collapsed ? (
+    !avecDiscretion ? null : collapsed ? (
       <button
         type="button"
         disabled={browserMode}
@@ -703,7 +710,7 @@ function SidebarImpl({
           <Button
             variant="ghost"
             size={collapsed ? 'icon-sm' : 'sm'}
-            onClick={onOpenSettings}
+            onClick={() => onOpenSettings()}
             title={t('Paramètres')}
             aria-label={t('Paramètres')}
             className={cn(
@@ -770,7 +777,7 @@ function SidebarImpl({
           collapsed
           onSelect={onFilterAccount}
           discreet={discreet}
-          onManage={onOpenSettings}
+          onManage={onManageAccounts}
         />
         <Separator className="mx-auto w-7 bg-shell-border" />
 
@@ -829,7 +836,7 @@ function SidebarImpl({
           <Button
             variant="ghost"
             size="icon-sm"
-            onClick={onOpenSettings}
+            onClick={() => onOpenSettings()}
             title={t('Paramètres')}
             aria-label={t('Paramètres')}
             className="text-shell-muted hover:bg-shell-hover hover:text-shell-foreground"
@@ -855,7 +862,7 @@ function SidebarImpl({
             collapsed={false}
             onSelect={onFilterAccount}
             discreet={discreet}
-            onManage={onOpenSettings}
+            onManage={onManageAccounts}
           />
         </div>
       )}
@@ -1011,7 +1018,7 @@ function SidebarImpl({
         <Button
           variant="ghost"
           size="sm"
-          onClick={onOpenSettings}
+          onClick={() => onOpenSettings()}
           className="w-full justify-start gap-2 text-shell-muted hover:bg-shell-hover hover:text-shell-foreground"
         >
           <Settings />{' '}{t('Paramètres')}

@@ -216,6 +216,24 @@ discrétion : ils fuiteraient pendant un partage d'écran.
 La carte n'a qu'un fondu de 100 ms : elle glissait d'une ligne à l'autre et se
 décalait en partant, « un peu trop animée » (0.8.0).
 
+## Les fonctions se retirent, les Paramètres se rangent par sections
+
+Discrétion, mode navigateur, Trame et capture se retirent de l'interface
+(`state.fonctions`, section « Fonctions » des Paramètres, IPC `app:set-fonction`).
+Une fonction retirée perd son bouton, son raccourci et son entrée du menu natif
+(`buildMenu()` est refait). **Retirer arrête aussi** : la discrétion se coupe, le
+mode navigateur se ferme et `browser:toggle` refuse de le rouvrir. Sans quoi on
+resterait coincé dedans sans bouton pour en sortir.
+
+Les Paramètres ont une colonne de sections (Général, Comptes, Fonctions, Mode
+navigateur, YouTube, Trame, Mémoire et sauvegarde, Extensions, À propos) : la
+page « Général » unique empilait quinze réglages. Les réglages d'une fonction
+retirée restent modifiables, sous un rappel « Réafficher ».
+
+**Les extensions n'ont qu'une entrée** : le bouton du pied du panneau, au-dessus
+des Paramètres. Il ouvre les popups, active par client et mène à la gestion. Le
+bouton de la barre du haut faisait doublon : ne pas le remettre.
+
 ## Le filtre de comptes est une sélection
 
 `activeAccountIds` (une liste) remplace `activeAccountId` depuis les vues sur mesure ;
